@@ -182,14 +182,14 @@ export class GooglePlacesService {
     }
 
     // Extract city and state from address
-    const addressParts = place.formatted_address.split(', ');
+    const addressParts = place.formatted_address?.split(', ') || [];
     let city = '';
     let state = '';
     let zipCode = '';
     
     if (addressParts.length >= 3) {
-      city = addressParts[addressParts.length - 3];
-      const stateZip = addressParts[addressParts.length - 2];
+      city = addressParts[addressParts.length - 3] || '';
+      const stateZip = addressParts[addressParts.length - 2] || '';
       const stateZipMatch = stateZip.match(/^([A-Z]{2})\s*(\d{5}(-\d{4})?)?$/);
       if (stateZipMatch) {
         state = stateZipMatch[1];
@@ -199,13 +199,13 @@ export class GooglePlacesService {
 
     return {
       id: place.place_id,
-      name: place.name,
-      location: place.formatted_address,
+      name: place.name || 'Golf Course',
+      location: place.formatted_address || 'Location unavailable',
       city,
       state,
       zipCode,
-      latitude: place.geometry.location.lat,
-      longitude: place.geometry.location.lng,
+      latitude: place.geometry?.location?.lat || 0,
+      longitude: place.geometry?.location?.lng || 0,
       imageUrl: place.photos?.[0] ? this.getPhotoUrl(place.photos[0].photo_reference) : null,
       rating: courseData.rating || 4.0,
       price: estimatedPrice,
