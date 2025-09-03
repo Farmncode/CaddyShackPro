@@ -34,6 +34,26 @@ interface CourseData {
   pinPosition: { front: boolean; back: boolean; left: boolean; right: boolean };
 }
 
+interface BallTrackingData {
+  ballDetected: boolean;
+  cameraDistance: number;
+  swingDetected: boolean;
+  swingSpeed: number;
+  ballSpeed: number;
+  launchAngle: number;
+  spinRate: number;
+  flightPath: { x: number; y: number; z: number }[];
+  estimatedDistance: number;
+  apexHeight: number;
+  ballLocation: { lat: number; lng: number };
+}
+
+interface UserLocation {
+  lat: number;
+  lng: number;
+  accuracy: number;
+}
+
 const mockPlayerStats: PlayerStats = {
   driver: { avg: 280, variance: 15 },
   iron3: { avg: 210, variance: 12 },
@@ -70,6 +90,116 @@ export default function AICaddy() {
   const [aiMode, setAiMode] = useState<'strategy' | 'analysis' | 'coaching'>('strategy');
   const [ballFound, setBallFound] = useState(false);
   const [shotPrediction, setShotPrediction] = useState<any>(null);
+  const [ballTracking, setBallTracking] = useState<BallTrackingData | null>(null);
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
+  const [ballTracerActive, setBallTracerActive] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [swingAnalytics, setSwingAnalytics] = useState<any>(null);
+  const [showBallNavigation, setShowBallNavigation] = useState(false);
+
+  useEffect(() => {
+    // Get user's current location
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((position) => {
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy
+        });
+      });
+    }
+  }, []);
+
+  const startBallTracer = () => {
+    setBallTracerActive(true);
+    setCameraMode('ball-tracking');
+    // Simulate ball detection after camera setup
+    setTimeout(() => {
+      setBallTracking({
+        ballDetected: true,
+        cameraDistance: 6.5, // feet
+        swingDetected: false,
+        swingSpeed: 0,
+        ballSpeed: 0,
+        launchAngle: 0,
+        spinRate: 0,
+        flightPath: [],
+        estimatedDistance: 0,
+        apexHeight: 0,
+        ballLocation: { lat: 0, lng: 0 }
+      });
+      setCameraReady(true);
+    }, 2000);
+  };
+
+  const simulateSwing = () => {
+    if (!ballTracking) return;
+    
+    // Simulate swing detection and analytics
+    const swingData = {
+      swingSpeed: 105 + Math.random() * 10, // mph
+      ballSpeed: 155 + Math.random() * 15,
+      launchAngle: 12 + Math.random() * 4,
+      spinRate: 2500 + Math.random() * 500,
+      estimatedDistance: 275 + Math.random() * 25,
+      apexHeight: 95 + Math.random() * 15
+    };
+
+    // Generate realistic flight path
+    const flightPath: { x: number; y: number; z: number }[] = [];
+    for (let i = 0; i <= 100; i++) {
+      const t = i / 100;
+      const x = swingData.estimatedDistance * t;
+      const y = swingData.apexHeight * Math.sin(Math.PI * t);
+      const z = 0; // Side deviation
+      flightPath.push({ x, y, z });
+    }
+
+    // Calculate ball landing location (simplified)
+    const estimatedBallLat = userLocation!.lat + (swingData.estimatedDistance * 0.000009);
+    const estimatedBallLng = userLocation!.lng + (Math.random() - 0.5) * 0.000018;
+
+    setBallTracking(prev => ({
+      ...prev!,
+      swingDetected: true,
+      swingSpeed: swingData.swingSpeed,
+      ballSpeed: swingData.ballSpeed,
+      launchAngle: swingData.launchAngle,
+      spinRate: swingData.spinRate,
+      flightPath,
+      estimatedDistance: swingData.estimatedDistance,
+      apexHeight: swingData.apexHeight,
+      ballLocation: { lat: estimatedBallLat, lng: estimatedBallLng }
+    }));
+
+    setSwingAnalytics(swingData);
+    setTimeout(() => setShowBallNavigation(true), 3000);
+  };
+
+  const calculateDistanceToBall = () => {
+    if (!userLocation || !ballTracking?.ballLocation) return 0;
+    
+    const R = 3959; // Earth's radius in miles
+    const dLat = (ballTracking.ballLocation.lat - userLocation.lat) * Math.PI / 180;
+    const dLng = (ballTracking.ballLocation.lng - userLocation.lng) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(userLocation.lat * Math.PI / 180) * Math.cos(ballTracking.ballLocation.lat * Math.PI / 180) *
+              Math.sin(dLng/2) * Math.sin(dLng/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    const distance = R * c * 5280; // Convert to feet
+    return Math.round(distance);
+  };
+
+  const getBearingToBall = () => {
+    if (!userLocation || !ballTracking?.ballLocation) return 0;
+    
+    const dLng = (ballTracking.ballLocation.lng - userLocation.lng) * Math.PI / 180;
+    const y = Math.sin(dLng) * Math.cos(ballTracking.ballLocation.lat * Math.PI / 180);
+    const x = Math.cos(userLocation.lat * Math.PI / 180) * Math.sin(ballTracking.ballLocation.lat * Math.PI / 180) -
+              Math.sin(userLocation.lat * Math.PI / 180) * Math.cos(ballTracking.ballLocation.lat * Math.PI / 180) * Math.cos(dLng);
+    const bearing = Math.atan2(y, x) * 180 / Math.PI;
+    return (bearing + 360) % 360;
+  };
 
   const handleVoiceCommand = () => {
     setIsListening(!isListening);
@@ -300,12 +430,14 @@ export default function AICaddy() {
               Yardage
             </Button>
             <Button
-              variant="outline"
+              variant={ballTracerActive ? "default" : "outline"}
               className="p-2 h-auto flex-col text-xs"
-              data-testid="button-shot-tracer"
+              onClick={startBallTracer}
+              data-testid="button-ball-tracer"
             >
               <i className="fas fa-route mb-1"></i>
-              Shot Trace
+              Ball Tracer
+              {cameraReady && <div className="text-xs text-green-400">✓ Ready</div>}
             </Button>
           </div>
           {cameraMode !== 'none' && (
@@ -316,6 +448,214 @@ export default function AICaddy() {
             </div>
           )}
         </Card>
+
+        {/* Ball Tracer Feature */}
+        {ballTracerActive && (
+          <Card className="p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950 dark:to-red-950">
+            <div className="flex items-center justify-between mb-4">
+              <h4 className="font-bold text-foreground flex items-center">
+                <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
+                Advanced Ball Tracer
+              </h4>
+              {cameraReady && (
+                <div className="flex items-center space-x-1">
+                  <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                  <span className="text-xs text-green-600 font-medium">READY</span>
+                </div>
+              )}
+            </div>
+
+            {/* Camera Setup Instructions */}
+            {!ballTracking?.ballDetected && (
+              <div className="space-y-3 mb-4">
+                <div className="text-center p-3 bg-white/50 dark:bg-black/20 rounded">
+                  <i className="fas fa-video text-4xl text-primary mb-2"></i>
+                  <div className="text-sm font-medium text-foreground">Setting up camera...</div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    Position your phone 6-8 feet behind the ball
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="text-center p-2 bg-blue-100 dark:bg-blue-900 rounded">
+                    <i className="fas fa-arrow-left text-blue-500"></i>
+                    <div>6-8 feet back</div>
+                  </div>
+                  <div className="text-center p-2 bg-green-100 dark:bg-green-900 rounded">
+                    <i className="fas fa-crosshairs text-green-500"></i>
+                    <div>Center ball</div>
+                  </div>
+                  <div className="text-center p-2 bg-yellow-100 dark:bg-yellow-900 rounded">
+                    <i className="fas fa-hand-paper text-yellow-500"></i>
+                    <div>Hold steady</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Ball Detection Status */}
+            {ballTracking?.ballDetected && !ballTracking.swingDetected && (
+              <div className="space-y-3 mb-4">
+                <div className="text-center p-3 bg-green-100 dark:bg-green-900 rounded">
+                  <i className="fas fa-golf-ball text-3xl text-green-500 mb-2"></i>
+                  <div className="text-sm font-medium text-green-700 dark:text-green-300">Ball Detected!</div>
+                  <div className="text-xs text-green-600 dark:text-green-400">
+                    Distance: {ballTracking.cameraDistance}ft • Ready to track
+                  </div>
+                </div>
+                <Button 
+                  onClick={simulateSwing}
+                  className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600"
+                  data-testid="button-simulate-swing"
+                >
+                  <i className="fas fa-golf-club mr-2"></i>
+                  Take Your Shot!
+                </Button>
+              </div>
+            )}
+
+            {/* Swing Analytics */}
+            {swingAnalytics && ballTracking?.swingDetected && (
+              <div className="space-y-3 mb-4">
+                <h5 className="font-semibold text-foreground flex items-center">
+                  <i className="fas fa-chart-line text-blue-500 mr-2"></i>
+                  Swing Analytics
+                </h5>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-white/50 dark:bg-black/20 p-2 rounded text-center">
+                    <div className="text-xs text-muted-foreground">Swing Speed</div>
+                    <div className="text-lg font-bold text-blue-600">{Math.round(swingAnalytics.swingSpeed)}</div>
+                    <div className="text-xs text-muted-foreground">mph</div>
+                  </div>
+                  <div className="bg-white/50 dark:bg-black/20 p-2 rounded text-center">
+                    <div className="text-xs text-muted-foreground">Ball Speed</div>
+                    <div className="text-lg font-bold text-green-600">{Math.round(swingAnalytics.ballSpeed)}</div>
+                    <div className="text-xs text-muted-foreground">mph</div>
+                  </div>
+                  <div className="bg-white/50 dark:bg-black/20 p-2 rounded text-center">
+                    <div className="text-xs text-muted-foreground">Launch Angle</div>
+                    <div className="text-lg font-bold text-purple-600">{Math.round(swingAnalytics.launchAngle)}</div>
+                    <div className="text-xs text-muted-foreground">degrees</div>
+                  </div>
+                  <div className="bg-white/50 dark:bg-black/20 p-2 rounded text-center">
+                    <div className="text-xs text-muted-foreground">Spin Rate</div>
+                    <div className="text-lg font-bold text-orange-600">{Math.round(swingAnalytics.spinRate)}</div>
+                    <div className="text-xs text-muted-foreground">rpm</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Ball Flight Visualization */}
+            {ballTracking?.flightPath && ballTracking.flightPath.length > 0 && (
+              <div className="space-y-3 mb-4">
+                <h5 className="font-semibold text-foreground flex items-center">
+                  <i className="fas fa-route text-red-500 mr-2"></i>
+                  Ball Flight Path
+                </h5>
+                <div className="bg-gradient-to-r from-blue-100 to-green-100 dark:from-blue-900 dark:to-green-900 p-4 rounded">
+                  <div className="relative h-24 bg-sky-200 dark:bg-sky-800 rounded mb-3">
+                    <div className="absolute inset-0 flex items-end">
+                      {/* Simplified flight path visualization */}
+                      <div className="w-full h-full relative">
+                        <div 
+                          className="absolute bottom-0 left-0 w-full h-1 bg-red-500 rounded"
+                          style={{
+                            background: 'linear-gradient(90deg, #ef4444 0%, #f97316 50%, #22c55e 100%)',
+                            clipPath: 'polygon(0 100%, 25% 20%, 75% 15%, 100% 85%)'
+                          }}
+                        ></div>
+                        <div className="absolute top-2 left-1/2 transform -translate-x-1/2 text-xs text-red-600 font-bold">
+                          ↑ {Math.round(ballTracking.apexHeight)}ft
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="text-center">
+                      <div className="text-muted-foreground">Distance</div>
+                      <div className="font-bold text-green-600">{Math.round(ballTracking.estimatedDistance)} yards</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-muted-foreground">Max Height</div>
+                      <div className="font-bold text-blue-600">{Math.round(ballTracking.apexHeight)} feet</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* GPS Ball Navigation */}
+        {showBallNavigation && ballTracking?.ballLocation && userLocation && (
+          <Card className="p-4 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950 dark:to-purple-950">
+            <div className="flex items-center justify-between mb-4">
+              <h4 className="font-bold text-foreground flex items-center">
+                <i className="fas fa-compass text-indigo-500 mr-2"></i>
+                Ball Navigation
+              </h4>
+              <Badge variant="secondary" className="text-xs">GPS Active</Badge>
+            </div>
+
+            {/* Distance to Ball */}
+            <div className="text-center mb-4">
+              <div className="text-3xl font-bold text-indigo-600 mb-1">
+                {calculateDistanceToBall()}ft
+              </div>
+              <div className="text-sm text-muted-foreground">to your ball</div>
+            </div>
+
+            {/* Compass Direction */}
+            <div className="relative w-32 h-32 mx-auto mb-4">
+              <div className="absolute inset-0 border-4 border-indigo-200 dark:border-indigo-800 rounded-full">
+                <div 
+                  className="absolute top-1 left-1/2 transform -translate-x-1/2 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-white text-xs font-bold"
+                  style={{
+                    transform: `translate(-50%, 0) rotate(${getBearingToBall()}deg)`,
+                    transformOrigin: '50% 60px'
+                  }}
+                >
+                  ↑
+                </div>
+                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-3 h-3 bg-indigo-500 rounded-full"></div>
+              </div>
+              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-xs font-bold">N</div>
+              <div className="absolute top-1/2 -right-6 transform -translate-y-1/2 text-xs font-bold">E</div>
+              <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2 text-xs font-bold">S</div>
+              <div className="absolute top-1/2 -left-6 transform -translate-y-1/2 text-xs font-bold">W</div>
+            </div>
+
+            {/* Navigation Instructions */}
+            <div className="text-center">
+              <div className="text-sm text-muted-foreground mb-2">
+                Head {Math.round(getBearingToBall())}° from North
+              </div>
+              <Button 
+                size="sm" 
+                variant="outline"
+                onClick={() => {
+                  // Simulate reaching the ball
+                  setShowBallNavigation(false);
+                  setBallTracerActive(false);
+                  setCameraMode('none');
+                }}
+                data-testid="button-found-ball"
+              >
+                <i className="fas fa-check mr-1"></i>
+                Found My Ball
+              </Button>
+            </div>
+
+            {/* Proximity Alert */}
+            {calculateDistanceToBall() < 50 && (
+              <div className="mt-3 p-2 bg-green-100 dark:bg-green-900 rounded text-center">
+                <div className="text-sm font-medium text-green-700 dark:text-green-300">
+                  🎯 You're close! Look around for your ball.
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
 
         {/* Hazard Analysis */}
         <Card className="p-4">
