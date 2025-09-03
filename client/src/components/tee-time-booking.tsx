@@ -524,17 +524,17 @@ END:VCALENDAR`;
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">State</label>
                   <Select 
-                    value={filters.states[0] || ""} 
+                    value={filters.states[0] || "all"} 
                     onValueChange={(value) => setFilters(prev => ({ 
                       ...prev, 
-                      states: value ? [value] : [] 
+                      states: value === "all" ? [] : [value] 
                     }))}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Any state" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Any state</SelectItem>
+                      <SelectItem value="all">Any state</SelectItem>
                       {getUniqueStates().map(state => (
                         <SelectItem key={state} value={state}>{state}</SelectItem>
                       ))}
