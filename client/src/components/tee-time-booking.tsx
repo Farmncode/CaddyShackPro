@@ -142,8 +142,24 @@ export default function TeeTimeBooking() {
   }, []);
 
   const { data: rawCourses, isLoading: coursesLoading } = useQuery<GolfCourse[]>({
-    queryKey: ["/api/courses"],
+    queryKey: ["/api/courses", userLocation?.latitude, userLocation?.longitude],
+    queryFn: async () => {
+      const url = new URL('/api/courses', window.location.origin);
+      if (userLocation) {
+        url.searchParams.set('latitude', userLocation.latitude.toString());
+        url.searchParams.set('longitude', userLocation.longitude.toString());
+        url.searchParams.set('radius', '50'); // 50km radius
+      }
+      
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        throw new Error('Failed to fetch courses');
+      }
+      return response.json();
+    },
     retry: false,
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    enabled: true, // Always enabled, will fetch database courses if no location
   });
 
   // Process courses with distance calculation and filtering
@@ -453,7 +469,18 @@ END:VCALENDAR`;
             <div className="flex items-center">
               <i className="fas fa-map-marker-alt text-green-500 mr-2"></i>
               <div className="text-sm text-green-700 dark:text-green-300">
-                Location found! Showing courses near you.
+                Location found! Showing real golf courses near you (within 50km).
+              </div>
+            </div>
+          </div>
+        )}
+        
+        {!userLocation && !locationError && (
+          <div className="mb-4 p-3 bg-blue-100 dark:bg-blue-900 border border-blue-300 dark:border-blue-700 rounded">
+            <div className="flex items-center">
+              <i className="fas fa-globe text-blue-500 mr-2"></i>
+              <div className="text-sm text-blue-700 dark:text-blue-300">
+                Searching for your location to show nearby courses...
               </div>
             </div>
           </div>

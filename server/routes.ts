@@ -116,8 +116,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Golf courses routes
   app.get('/api/courses', async (req, res) => {
     try {
-      const courses = await storage.getGolfCourses();
-      res.json(courses);
+      const { latitude, longitude, radius } = req.query;
+      
+      // If location provided, fetch from Google Places API
+      if (latitude && longitude) {
+        const { googlePlacesService } = await import('./googlePlaces');
+        const lat = parseFloat(latitude as string);
+        const lng = parseFloat(longitude as string);
+        const searchRadius = radius ? parseInt(radius as string) * 1000 : 25000; // Convert km to meters
+        
+        console.log(`Fetching golf courses near ${lat}, ${lng} within ${searchRadius}m`);
+        
+        const places = await googlePlacesService.findGolfCoursesNearby(lat, lng, searchRadius);
+        const courses = places.map(place => googlePlacesService.transformToGolfCourse(place));
+        
+        console.log(`Returning ${courses.length} courses from Google Places`);
+        res.json(courses);
+      } else {
+        // Fallback to database courses
+        const courses = await storage.getGolfCourses();
+        res.json(courses);
+      }
     } catch (error) {
       console.error("Error fetching courses:", error);
       res.status(500).json({ message: "Failed to fetch courses" });
