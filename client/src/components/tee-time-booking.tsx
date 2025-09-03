@@ -236,7 +236,7 @@ export default function TeeTimeBooking() {
       const totalPrice = selectedSlot ? (selectedSlot.price * playerCount) : (selectedCourse.price * playerCount);
 
       // Create booking
-      await createBooking.mutateAsync({
+      await bookingMutation.mutateAsync({
         courseId: selectedCourse.id,
         bookingDate: selectedDate.toISOString().split('T')[0],
         timeSlot: selectedTime,
