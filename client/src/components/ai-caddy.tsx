@@ -101,6 +101,7 @@ export default function AICaddy() {
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
   const [ballAligned, setBallAligned] = useState(false);
   const [alignmentConfidence, setAlignmentConfidence] = useState(0);
+  const [ballLocked, setBallLocked] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -164,6 +165,7 @@ export default function AICaddy() {
     setShowBallNavigation(false);
     setBallAligned(false);
     setAlignmentConfidence(0);
+    setBallLocked(false);
   };
   
   const switchCamera = async () => {
@@ -197,37 +199,37 @@ export default function AICaddy() {
     }
   };
   
-  // Simulate ball alignment detection
+  // Simulate ball alignment detection with auto-lock
   const startAlignmentDetection = () => {
     const interval = setInterval(() => {
+      // Skip detection if ball is already locked
+      if (ballLocked) return;
+      
       // Simulate alignment detection - in real implementation this would analyze the video feed
       const confidence = Math.random();
       setAlignmentConfidence(confidence);
       
       if (confidence > 0.8) {
         setBallAligned(true);
-        if (!ballTracking?.ballDetected) {
-          setBallTracking({
-            ballDetected: true,
-            cameraDistance: 6.5,
-            swingDetected: false,
-            swingSpeed: 0,
-            ballSpeed: 0,
-            launchAngle: 0,
-            spinRate: 0,
-            flightPath: [],
-            estimatedDistance: 0,
-            apexHeight: 0,
-            ballLocation: { lat: 0, lng: 0 }
-          });
-        }
+        setBallLocked(true); // Lock onto the ball immediately
+        setBallTracking({
+          ballDetected: true,
+          cameraDistance: 6.5,
+          swingDetected: false,
+          swingSpeed: 0,
+          ballSpeed: 0,
+          launchAngle: 0,
+          spinRate: 0,
+          flightPath: [],
+          estimatedDistance: 0,
+          apexHeight: 0,
+          ballLocation: { lat: 0, lng: 0 }
+        });
+        setAlignmentConfidence(1.0); // Set to max confidence when locked
       } else {
         setBallAligned(false);
-        if (ballTracking?.ballDetected) {
-          setBallTracking(null);
-        }
       }
-    }, 500);
+    }, 100); // Faster detection for quicker lock-on
     
     // Store interval for cleanup
     return interval;
@@ -599,27 +601,41 @@ export default function AICaddy() {
                   {/* Ball Alignment Overlay */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <div 
-                      className={`w-24 h-24 rounded-full border-2 border-dashed transition-all duration-300 ${
-                        ballAligned 
-                          ? 'border-green-400 bg-green-400/10' 
-                          : 'border-white/70'
+                      className={`w-24 h-24 rounded-full border-2 transition-all duration-300 ${
+                        ballLocked 
+                          ? 'border-green-400 bg-green-400/20 border-solid' 
+                          : ballAligned
+                          ? 'border-yellow-400 bg-yellow-400/10 border-dashed'
+                          : 'border-white/70 border-dashed'
                       }`}
                       style={{
-                        boxShadow: ballAligned 
-                          ? '0 0 20px rgba(34, 197, 94, 0.3)' 
+                        boxShadow: ballLocked 
+                          ? '0 0 30px rgba(34, 197, 94, 0.5)' 
+                          : ballAligned
+                          ? '0 0 20px rgba(251, 191, 36, 0.3)'
                           : '0 0 10px rgba(255, 255, 255, 0.2)'
                       }}
                     >
                       {/* Center dot */}
                       <div className={`absolute inset-0 flex items-center justify-center`}>
-                        <div className={`w-2 h-2 rounded-full ${
-                          ballAligned ? 'bg-green-400' : 'bg-white/70'
+                        <div className={`w-2 h-2 rounded-full transition-all duration-300 ${
+                          ballLocked ? 'bg-green-400 w-3 h-3' : ballAligned ? 'bg-yellow-400' : 'bg-white/70'
                         }`} />
                       </div>
+                      {/* Lock icon when locked */}
+                      {ballLocked && (
+                        <div className="absolute -top-1 -right-1">
+                          <i className="fas fa-lock text-green-400 text-sm"></i>
+                        </div>
+                      )}
                       {/* Alignment status */}
-                      {ballAligned && (
-                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-green-400 text-xs font-medium animate-pulse">
-                          Ball Aligned!
+                      {ballLocked ? (
+                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-green-400 text-xs font-medium">
+                          🔒 LOCKED
+                        </div>
+                      ) : ballAligned && (
+                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-yellow-400 text-xs font-medium animate-pulse">
+                          Locking...
                         </div>
                       )}
                     </div>
@@ -640,8 +656,10 @@ export default function AICaddy() {
                   {/* Camera Instructions Overlay */}
                   <div className="absolute bottom-2 left-2 right-2 bg-black/70 text-white p-2 rounded text-xs">
                     <div className="text-center">
-                      {ballAligned 
-                        ? 'Ball aligned! Ready to track swing' 
+                      {ballLocked 
+                        ? '🔒 Ball locked! Ready to track swing' 
+                        : ballAligned
+                        ? '⚡ Locking onto ball...'
                         : 'Center ball in the circle (6-8 feet behind ball)'}
                     </div>
                     {/* Alignment confidence indicator */}
@@ -710,7 +728,7 @@ export default function AICaddy() {
             {/* Ball Detection Status */}
             {cameraStream && (
               <div className="space-y-3 mb-4">
-                {ballAligned && ballTracking?.ballDetected ? (
+                {ballLocked && ballTracking?.ballDetected ? (
                   <div className="text-center p-3 bg-green-100 dark:bg-green-900 rounded border-2 border-green-300 dark:border-green-700">
                     <i className="fas fa-golf-ball text-3xl text-green-500 mb-2 animate-bounce"></i>
                     <div className="text-sm font-medium text-green-700 dark:text-green-300">Ball Locked & Ready!</div>
@@ -730,7 +748,7 @@ export default function AICaddy() {
                   <div className="text-center p-3 bg-yellow-100 dark:bg-yellow-900 rounded border-2 border-yellow-300 dark:border-yellow-700">
                     <i className="fas fa-crosshairs text-3xl text-yellow-500 mb-2"></i>
                     <div className="text-sm font-medium text-yellow-700 dark:text-yellow-300">
-                      {alignmentConfidence > 0.5 ? 'Almost there...' : 'Searching for ball...'}
+                      {ballAligned ? 'Locking on...' : alignmentConfidence > 0.5 ? 'Almost there...' : 'Searching for ball...'}
                     </div>
                     <div className="text-xs text-yellow-600 dark:text-yellow-400">
                       Center the ball in the alignment circle
