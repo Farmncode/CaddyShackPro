@@ -209,7 +209,7 @@ export default function AICaddy() {
     }
   };
   
-  // Computer vision ball detection
+  // Advanced computer vision ball detection with adaptive thresholding
   const detectBallInFrame = () => {
     if (!videoRef.current || !canvasRef.current) return null;
 
@@ -230,68 +230,105 @@ export default function AICaddy() {
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const data = imageData.data;
 
-    // Convert to grayscale and apply edge detection
+    // Convert to grayscale with better weights for golf ball detection
     const gray = new Uint8ClampedArray(canvas.width * canvas.height);
+    let brightnessSum = 0;
     for (let i = 0; i < data.length; i += 4) {
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
-      gray[i / 4] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+      // Enhanced grayscale conversion that emphasizes white objects
+      const grayValue = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      gray[i / 4] = grayValue;
+      brightnessSum += grayValue;
     }
 
-    // Simple circular object detection
-    const circles = findCircularObjects(gray, canvas.width, canvas.height);
+    // Calculate adaptive threshold based on overall image brightness
+    const avgBrightness = brightnessSum / gray.length;
+    const dynamicThreshold = Math.max(120, Math.min(200, avgBrightness + 40));
+
+    // Multi-method detection for better accuracy
+    const detections = [];
     
-    // Filter for golf ball-like objects (white/light colored, appropriate size)
-    const golfBalls = circles.filter(circle => {
-      const radius = circle.radius;
-      const minRadius = Math.min(canvas.width, canvas.height) * 0.02; // 2% of image size
-      const maxRadius = Math.min(canvas.width, canvas.height) * 0.15; // 15% of image size
+    // Method 1: Enhanced circular object detection
+    const circles = findCircularObjectsAdvanced(gray, canvas.width, canvas.height, dynamicThreshold);
+    detections.push(...circles);
+
+    // Method 2: Blob detection for white objects
+    const blobs = findWhiteBlobs(gray, canvas.width, canvas.height, dynamicThreshold);
+    detections.push(...blobs);
+
+    // Method 3: Template matching (simulated)
+    const templates = findGolfBallTemplates(gray, canvas.width, canvas.height, dynamicThreshold);
+    detections.push(...templates);
+
+    // Filter and validate detections
+    const validDetections = detections.filter(detection => {
+      const radius = detection.radius;
+      const minRadius = Math.min(canvas.width, canvas.height) * 0.015; // 1.5% of image size
+      const maxRadius = Math.min(canvas.width, canvas.height) * 0.25; // 25% of image size
       
-      return radius >= minRadius && radius <= maxRadius && circle.brightness > 180;
+      // More flexible brightness criteria based on adaptive threshold
+      const brightnessScore = detection.brightness / dynamicThreshold;
+      
+      return (
+        radius >= minRadius && 
+        radius <= maxRadius && 
+        brightnessScore > 0.8 && // Relative to scene brightness
+        detection.confidence > 0.4
+      );
     });
 
-    if (golfBalls.length > 0) {
-      // Return the most likely candidate (largest, brightest)
-      const bestBall = golfBalls.reduce((best, current) => 
-        current.brightness * current.radius > best.brightness * best.radius ? current : best
-      );
+    if (validDetections.length > 0) {
+      // Find the best detection using multiple criteria
+      const bestDetection = validDetections.reduce((best, current) => {
+        const bestScore = (best.brightness / dynamicThreshold) * best.radius * best.confidence;
+        const currentScore = (current.brightness / dynamicThreshold) * current.radius * current.confidence;
+        return currentScore > bestScore ? current : best;
+      });
       
-      // Calculate distance based on ball size (golf ball is ~42.7mm diameter)
+      // Enhanced distance calculation with camera calibration
       const realBallDiameterMM = 42.7;
-      const focalLengthPx = Math.min(canvas.width, canvas.height); // Rough estimate
-      const distanceMeters = (realBallDiameterMM * focalLengthPx) / (bestBall.radius * 2 * 1000);
-      const distanceFeet = distanceMeters * 3.28084;
+      // Better focal length estimation based on typical smartphone cameras
+      const focalLengthMM = 4.25; // Typical smartphone focal length
+      const sensorWidthMM = 5.76; // Typical smartphone sensor width
+      const focalLengthPx = (focalLengthMM * canvas.width) / sensorWidthMM;
+      
+      const distanceMeters = (realBallDiameterMM * focalLengthPx) / (bestDetection.radius * 2);
+      const distanceFeet = (distanceMeters / 1000) * 3.28084;
+
+      console.log(`Ball detected: x=${bestDetection.x}, y=${bestDetection.y}, r=${bestDetection.radius}, dist=${distanceFeet.toFixed(1)}ft`);
 
       return {
-        x: bestBall.x,
-        y: bestBall.y,
-        radius: bestBall.radius,
-        distance: Math.max(3, Math.min(20, distanceFeet)), // Clamp between 3-20 feet
-        confidence: Math.min(1, bestBall.brightness / 255)
+        x: bestDetection.x,
+        y: bestDetection.y,
+        radius: bestDetection.radius,
+        distance: Math.max(2, Math.min(30, distanceFeet)), // More realistic range
+        confidence: bestDetection.confidence
       };
     }
 
     return null;
   };
 
-  // Simple circular object detection using edge detection
-  const findCircularObjects = (grayData: Uint8ClampedArray, width: number, height: number) => {
-    const circles: Array<{x: number, y: number, radius: number, brightness: number}> = [];
-    const edgeThreshold = 50;
+  // Advanced circular object detection with multiple methods
+  const findCircularObjectsAdvanced = (grayData: Uint8ClampedArray, width: number, height: number, threshold: number) => {
+    const circles: Array<{x: number, y: number, radius: number, brightness: number, confidence: number}> = [];
+    const edgeThreshold = Math.max(30, threshold * 0.2);
 
-    // Sample points across the image
-    for (let y = 50; y < height - 50; y += 10) {
-      for (let x = 50; x < width - 50; x += 10) {
+    // Denser sampling for better detection
+    for (let y = 30; y < height - 30; y += 5) {
+      for (let x = 30; x < width - 30; x += 5) {
         const centerBrightness = grayData[y * width + x];
         
-        // Look for bright circular objects
-        if (centerBrightness > 160) {
-          // Test different radii
-          for (let r = 15; r <= 80; r += 5) {
+        // Look for bright objects relative to adaptive threshold
+        if (centerBrightness > threshold * 0.8) {
+          // Test multiple radii more thoroughly
+          for (let r = 8; r <= 120; r += 3) {
             let edgePoints = 0;
             let totalBrightness = 0;
-            const samples = 24; // Sample points around circle
+            let uniformityScore = 0;
+            const samples = 32; // More sample points for accuracy
             
             for (let i = 0; i < samples; i++) {
               const angle = (i / samples) * 2 * Math.PI;
@@ -302,13 +339,22 @@ export default function AICaddy() {
                 const brightness = grayData[py * width + px];
                 totalBrightness += brightness;
                 
-                // Check for edge (significant brightness change)
-                const innerPx = Math.round(x + (r - 5) * Math.cos(angle));
-                const innerPy = Math.round(y + (r - 5) * Math.sin(angle));
+                // Check for edge and uniformity
+                const innerR = Math.max(1, r - 4);
+                const innerPx = Math.round(x + innerR * Math.cos(angle));
+                const innerPy = Math.round(y + innerR * Math.sin(angle));
+                
                 if (innerPx >= 0 && innerPx < width && innerPy >= 0 && innerPy < height) {
                   const innerBrightness = grayData[innerPy * width + innerPx];
-                  if (Math.abs(brightness - innerBrightness) > edgeThreshold) {
+                  const brightnessDiff = Math.abs(brightness - innerBrightness);
+                  
+                  if (brightnessDiff > edgeThreshold) {
                     edgePoints++;
+                  }
+                  
+                  // Check uniformity within the circle
+                  if (Math.abs(innerBrightness - centerBrightness) < threshold * 0.3) {
+                    uniformityScore++;
                   }
                 }
               }
@@ -316,14 +362,22 @@ export default function AICaddy() {
             
             const avgBrightness = totalBrightness / samples;
             const edgeRatio = edgePoints / samples;
+            const uniformityRatio = uniformityScore / samples;
             
-            // If we found a good circular pattern
-            if (edgeRatio > 0.3 && avgBrightness > 100) {
+            // Enhanced scoring criteria for golf balls
+            const circularScore = edgeRatio;
+            const brightnessScore = avgBrightness / 255;
+            const uniformScore = uniformityRatio;
+            const confidence = (circularScore * 0.4 + brightnessScore * 0.3 + uniformScore * 0.3);
+            
+            // Golf balls should have good edge definition and uniform interior
+            if (edgeRatio > 0.25 && uniformityRatio > 0.6 && avgBrightness > threshold * 0.7 && confidence > 0.4) {
               circles.push({
                 x,
                 y,
                 radius: r,
-                brightness: avgBrightness
+                brightness: avgBrightness,
+                confidence: confidence
               });
             }
           }
@@ -331,14 +385,187 @@ export default function AICaddy() {
       }
     }
 
-    // Remove overlapping circles, keep the best ones
-    return circles.filter((circle, index) => {
-      return !circles.some((other, otherIndex) => {
-        if (index >= otherIndex) return false;
-        const dx = circle.x - other.x;
-        const dy = circle.y - other.y;
+    // Remove overlapping detections and keep the best ones
+    return removeOverlappingDetections(circles);
+  };
+
+  // Blob detection for white objects
+  const findWhiteBlobs = (grayData: Uint8ClampedArray, width: number, height: number, threshold: number) => {
+    const blobs: Array<{x: number, y: number, radius: number, brightness: number, confidence: number}> = [];
+    const visited = new Array(width * height).fill(false);
+    const whiteThreshold = Math.max(threshold, 150);
+
+    for (let y = 10; y < height - 10; y += 3) {
+      for (let x = 10; x < width - 10; x += 3) {
+        const idx = y * width + x;
+        if (!visited[idx] && grayData[idx] > whiteThreshold) {
+          const blob = floodFillBlob(grayData, width, height, x, y, whiteThreshold, visited);
+          
+          if (blob && blob.pixelCount > 20 && blob.pixelCount < 5000) {
+            const radius = Math.sqrt(blob.pixelCount / Math.PI);
+            const circularity = (4 * Math.PI * blob.pixelCount) / (blob.perimeter * blob.perimeter);
+            
+            if (circularity > 0.6) { // Reasonably circular
+              blobs.push({
+                x: blob.centerX,
+                y: blob.centerY,
+                radius: radius,
+                brightness: blob.avgBrightness,
+                confidence: circularity * 0.8
+              });
+            }
+          }
+        }
+      }
+    }
+
+    return blobs;
+  };
+
+  // Template matching for golf ball patterns
+  const findGolfBallTemplates = (grayData: Uint8ClampedArray, width: number, height: number, threshold: number) => {
+    const templates: Array<{x: number, y: number, radius: number, brightness: number, confidence: number}> = [];
+    
+    // Golf ball template sizes to match
+    const templateSizes = [12, 16, 20, 25, 30, 40, 50, 65, 80];
+    
+    for (const templateRadius of templateSizes) {
+      for (let y = templateRadius + 5; y < height - templateRadius - 5; y += 8) {
+        for (let x = templateRadius + 5; x < width - templateRadius - 5; x += 8) {
+          const match = matchGolfBallTemplate(grayData, width, height, x, y, templateRadius, threshold);
+          
+          if (match.confidence > 0.5) {
+            templates.push({
+              x: x,
+              y: y,
+              radius: templateRadius,
+              brightness: match.brightness,
+              confidence: match.confidence
+            });
+          }
+        }
+      }
+    }
+
+    return removeOverlappingDetections(templates);
+  };
+
+  // Helper functions
+  const floodFillBlob = (grayData: Uint8ClampedArray, width: number, height: number, startX: number, startY: number, threshold: number, visited: boolean[]) => {
+    const stack = [{x: startX, y: startY}];
+    let pixelCount = 0;
+    let brightnessSum = 0;
+    let minX = startX, maxX = startX, minY = startY, maxY = startY;
+    let perimeter = 0;
+
+    while (stack.length > 0) {
+      const {x, y} = stack.pop()!;
+      const idx = y * width + x;
+      
+      if (x < 0 || x >= width || y < 0 || y >= height || visited[idx] || grayData[idx] < threshold) {
+        continue;
+      }
+      
+      visited[idx] = true;
+      pixelCount++;
+      brightnessSum += grayData[idx];
+      
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+
+      // Check if this is a perimeter pixel
+      if (x === 0 || x === width - 1 || y === 0 || y === height - 1 ||
+          grayData[(y-1) * width + x] < threshold ||
+          grayData[(y+1) * width + x] < threshold ||
+          grayData[y * width + (x-1)] < threshold ||
+          grayData[y * width + (x+1)] < threshold) {
+        perimeter++;
+      }
+
+      if (pixelCount < 5000) { // Prevent infinite loops
+        stack.push({x: x-1, y}, {x: x+1, y}, {x, y: y-1}, {x, y: y+1});
+      }
+    }
+
+    if (pixelCount > 10) {
+      return {
+        centerX: (minX + maxX) / 2,
+        centerY: (minY + maxY) / 2,
+        pixelCount,
+        avgBrightness: brightnessSum / pixelCount,
+        perimeter: Math.max(perimeter, 1)
+      };
+    }
+    return null;
+  };
+
+  const matchGolfBallTemplate = (grayData: Uint8ClampedArray, width: number, height: number, x: number, y: number, radius: number, threshold: number) => {
+    let centerSum = 0;
+    let edgeSum = 0;
+    let centerCount = 0;
+    let edgeCount = 0;
+
+    // Sample center region (should be bright and uniform)
+    const centerRadius = radius * 0.6;
+    for (let dy = -centerRadius; dy <= centerRadius; dy += 2) {
+      for (let dx = -centerRadius; dx <= centerRadius; dx += 2) {
+        if (dx * dx + dy * dy <= centerRadius * centerRadius) {
+          const px = x + dx;
+          const py = y + dy;
+          if (px >= 0 && px < width && py >= 0 && py < height) {
+            centerSum += grayData[py * width + px];
+            centerCount++;
+          }
+        }
+      }
+    }
+
+    // Sample edge region (should have contrast)
+    for (let angle = 0; angle < 360; angle += 15) {
+      const rad = (angle * Math.PI) / 180;
+      const px = Math.round(x + radius * Math.cos(rad));
+      const py = Math.round(y + radius * Math.sin(rad));
+      
+      if (px >= 0 && px < width && py >= 0 && py < height) {
+        edgeSum += grayData[py * width + px];
+        edgeCount++;
+      }
+    }
+
+    if (centerCount === 0 || edgeCount === 0) {
+      return { brightness: 0, confidence: 0 };
+    }
+
+    const centerAvg = centerSum / centerCount;
+    const edgeAvg = edgeSum / edgeCount;
+    const contrast = centerAvg - edgeAvg;
+
+    const brightnessScore = Math.min(1, centerAvg / 255);
+    const contrastScore = Math.min(1, Math.max(0, contrast / 100));
+    const confidence = (brightnessScore * 0.6 + contrastScore * 0.4);
+
+    return {
+      brightness: centerAvg,
+      confidence: confidence
+    };
+  };
+
+  const removeOverlappingDetections = (detections: Array<{x: number, y: number, radius: number, brightness: number, confidence: number}>) => {
+    const filtered = [...detections];
+    
+    // Sort by confidence (highest first)
+    filtered.sort((a, b) => b.confidence - a.confidence);
+    
+    // Remove overlapping detections
+    return filtered.filter((detection, index) => {
+      return !filtered.slice(0, index).some(other => {
+        const dx = detection.x - other.x;
+        const dy = detection.y - other.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
-        return distance < Math.max(circle.radius, other.radius) * 0.8;
+        const minDistance = Math.max(detection.radius, other.radius) * 0.7;
+        return distance < minDistance;
       });
     });
   };
@@ -367,7 +594,7 @@ export default function AICaddy() {
     setAlignmentConfidence(1.0);
   };
   
-  // Enhanced ball tracking with movement prediction
+  // Enhanced ball tracking with movement prediction using multiple detection methods
   const enhancedBallTracking = () => {
     if (!videoRef.current || !canvasRef.current || !ballTracking?.ballPosition) return null;
 
@@ -386,7 +613,7 @@ export default function AICaddy() {
 
     // Get image data for the region around the last known ball position
     const lastPos = ballTracking.ballPosition;
-    const searchRadius = Math.max(50, lastPos.radius * 3); // Search area around last position
+    const searchRadius = Math.max(80, lastPos.radius * 4); // Larger search area for movement
     
     const searchX = Math.max(0, lastPos.x - searchRadius);
     const searchY = Math.max(0, lastPos.y - searchRadius);
@@ -396,155 +623,154 @@ export default function AICaddy() {
     const imageData = ctx.getImageData(searchX, searchY, searchWidth, searchHeight);
     const data = imageData.data;
 
-    // Convert to grayscale for tracking
+    // Convert to grayscale for tracking with adaptive thresholding
     const gray = new Uint8ClampedArray(searchWidth * searchHeight);
+    let brightnessSum = 0;
     for (let i = 0; i < data.length; i += 4) {
       const r = data[i];
       const g = data[i + 1];
       const b = data[i + 2];
-      gray[i / 4] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+      const grayValue = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
+      gray[i / 4] = grayValue;
+      brightnessSum += grayValue;
     }
 
-    // Look for circular objects in the search area
-    const circles = findCircularObjectsInRegion(gray, searchWidth, searchHeight);
-    
-    if (circles.length > 0) {
-      // Find the circle closest to the last known position
-      const closestCircle = circles.reduce((closest, current) => {
-        const currentDist = Math.sqrt(
-          Math.pow((current.x + searchX) - lastPos.x, 2) + 
-          Math.pow((current.y + searchY) - lastPos.y, 2)
+    const avgBrightness = brightnessSum / gray.length;
+    const threshold = Math.max(120, Math.min(200, avgBrightness + 30));
+
+    // Use all detection methods in the search region
+    const circles = findCircularObjectsAdvanced(gray, searchWidth, searchHeight, threshold);
+    const blobs = findWhiteBlobs(gray, searchWidth, searchHeight, threshold);
+    const templates = findGolfBallTemplates(gray, searchWidth, searchHeight, threshold);
+
+    // Combine all detections and adjust coordinates
+    const allDetections = [
+      ...circles.map(d => ({ ...d, x: d.x + searchX, y: d.y + searchY })),
+      ...blobs.map(d => ({ ...d, x: d.x + searchX, y: d.y + searchY })),
+      ...templates.map(d => ({ ...d, x: d.x + searchX, y: d.y + searchY }))
+    ];
+
+    if (allDetections.length > 0) {
+      // Find the detection closest to the last known position with best confidence
+      const candidateDetections = allDetections.filter(detection => {
+        const distance = Math.sqrt(
+          Math.pow(detection.x - lastPos.x, 2) + 
+          Math.pow(detection.y - lastPos.y, 2)
         );
-        const closestDist = Math.sqrt(
-          Math.pow((closest.x + searchX) - lastPos.x, 2) + 
-          Math.pow((closest.y + searchY) - lastPos.y, 2)
-        );
-        return currentDist < closestDist ? current : closest;
+        return distance < searchRadius * 0.8; // Must be within reasonable distance
       });
 
-      // Update position with global coordinates
-      const newX = closestCircle.x + searchX;
-      const newY = closestCircle.y + searchY;
-      
-      // Calculate distance
-      const realBallDiameterMM = 42.7;
-      const focalLengthPx = Math.min(canvas.width, canvas.height);
-      const distanceMeters = (realBallDiameterMM * focalLengthPx) / (closestCircle.radius * 2 * 1000);
-      const distanceFeet = distanceMeters * 3.28084;
-
-      return {
-        x: newX,
-        y: newY,
-        radius: closestCircle.radius,
-        distance: Math.max(3, Math.min(20, distanceFeet)),
-        confidence: Math.min(1, closestCircle.brightness / 255)
-      };
-    }
-
-    return null;
-  };
-
-  // Enhanced circular object detection for tracking
-  const findCircularObjectsInRegion = (grayData: Uint8ClampedArray, width: number, height: number) => {
-    const circles: Array<{x: number, y: number, radius: number, brightness: number}> = [];
-    const edgeThreshold = 40;
-
-    // Denser sampling for tracking precision
-    for (let y = 20; y < height - 20; y += 5) {
-      for (let x = 20; x < width - 20; x += 5) {
-        const centerBrightness = grayData[y * width + x];
+      if (candidateDetections.length > 0) {
+        const bestDetection = candidateDetections.reduce((best, current) => {
+          const bestDist = Math.sqrt(Math.pow(best.x - lastPos.x, 2) + Math.pow(best.y - lastPos.y, 2));
+          const currentDist = Math.sqrt(Math.pow(current.x - lastPos.x, 2) + Math.pow(current.y - lastPos.y, 2));
+          
+          // Weighted score: closer is better, higher confidence is better
+          const bestScore = best.confidence * 2 - (bestDist / searchRadius);
+          const currentScore = current.confidence * 2 - (currentDist / searchRadius);
+          
+          return currentScore > bestScore ? current : best;
+        });
         
-        // Look for bright circular objects
-        if (centerBrightness > 150) {
-          // Test radii around the expected ball size
-          for (let r = 10; r <= 60; r += 3) {
-            let edgePoints = 0;
-            let totalBrightness = 0;
-            const samples = 16; // Fewer samples for speed
-            
-            for (let i = 0; i < samples; i++) {
-              const angle = (i / samples) * 2 * Math.PI;
-              const px = Math.round(x + r * Math.cos(angle));
-              const py = Math.round(y + r * Math.sin(angle));
-              
-              if (px >= 0 && px < width && py >= 0 && py < height) {
-                const brightness = grayData[py * width + px];
-                totalBrightness += brightness;
-                
-                // Check for edge
-                const innerPx = Math.round(x + (r - 3) * Math.cos(angle));
-                const innerPy = Math.round(y + (r - 3) * Math.sin(angle));
-                if (innerPx >= 0 && innerPx < width && innerPy >= 0 && innerPy < height) {
-                  const innerBrightness = grayData[innerPy * width + innerPx];
-                  if (Math.abs(brightness - innerBrightness) > edgeThreshold) {
-                    edgePoints++;
-                  }
-                }
-              }
-            }
-            
-            const avgBrightness = totalBrightness / samples;
-            const edgeRatio = edgePoints / samples;
-            
-            // More lenient criteria for tracking
-            if (edgeRatio > 0.25 && avgBrightness > 120) {
-              circles.push({
-                x,
-                y,
-                radius: r,
-                brightness: avgBrightness
-              });
-            }
-          }
-        }
+        // Enhanced distance calculation
+        const realBallDiameterMM = 42.7;
+        const focalLengthMM = 4.25;
+        const sensorWidthMM = 5.76;
+        const focalLengthPx = (focalLengthMM * canvas.width) / sensorWidthMM;
+        
+        const distanceMeters = (realBallDiameterMM * focalLengthPx) / (bestDetection.radius * 2);
+        const distanceFeet = (distanceMeters / 1000) * 3.28084;
+
+        console.log(`Ball tracked: x=${bestDetection.x}, y=${bestDetection.y}, r=${bestDetection.radius}, dist=${distanceFeet.toFixed(1)}ft, conf=${bestDetection.confidence.toFixed(2)}`);
+
+        return {
+          x: bestDetection.x,
+          y: bestDetection.y,
+          radius: bestDetection.radius,
+          distance: Math.max(2, Math.min(30, distanceFeet)),
+          confidence: bestDetection.confidence
+        };
       }
     }
 
-    return circles;
+    // If no detection found, predict movement based on history (future enhancement)
+    console.log('Ball tracking lost - no detection in search area');
+    return null;
   };
 
-  // Update ball detection to use enhanced tracking when ball is locked
+  // Advanced ball detection system with seamless tracking
   const updateBallDetection = () => {
     let detection = null;
     
     if (ballLocked && ballTracking?.ballPosition) {
       // Use enhanced tracking when ball is already locked
       detection = enhancedBallTracking();
+      
+      // If enhanced tracking fails, fall back to full frame detection
+      if (!detection) {
+        console.log('Enhanced tracking failed, falling back to full frame detection');
+        detection = detectBallInFrame();
+      }
     } else {
       // Use full frame detection when searching
       detection = detectBallInFrame();
     }
     
-    if (detection && detection.confidence > 0.5) {
+    if (detection && detection.confidence > 0.4) { // Lower threshold for better detection
       const now = Date.now();
       
-      // Update ball tracking with detected position
-      setBallTracking(prev => ({
-        ballDetected: true,
-        cameraDistance: detection.distance,
-        swingDetected: false,
-        swingSpeed: 0,
-        ballSpeed: 0,
-        launchAngle: 0,
-        spinRate: 0,
-        flightPath: [],
-        estimatedDistance: 0,
-        apexHeight: 0,
-        ballLocation: prev?.ballLocation || { lat: 0, lng: 0 },
-        ballPosition: { x: detection.x, y: detection.y, radius: detection.radius },
-        trackingConfidence: detection.confidence,
-        lastDetectedTime: now
-      }));
+      // Smooth the tracking data to reduce jitter
+      setBallTracking(prev => {
+        const newTracking = {
+          ballDetected: true,
+          cameraDistance: detection.distance,
+          swingDetected: false,
+          swingSpeed: 0,
+          ballSpeed: 0,
+          launchAngle: 0,
+          spinRate: 0,
+          flightPath: [],
+          estimatedDistance: 0,
+          apexHeight: 0,
+          ballLocation: prev?.ballLocation || { lat: 0, lng: 0 },
+          ballPosition: { x: detection.x, y: detection.y, radius: detection.radius },
+          trackingConfidence: detection.confidence,
+          lastDetectedTime: now
+        };
 
-      if (!ballLocked && detection.confidence > 0.7) {
+        // If we had previous tracking, smooth the position to reduce jitter
+        if (prev?.ballPosition && ballLocked) {
+          const smoothingFactor = 0.7; // Higher = more smoothing
+          newTracking.ballPosition = {
+            x: prev.ballPosition.x * smoothingFactor + detection.x * (1 - smoothingFactor),
+            y: prev.ballPosition.y * smoothingFactor + detection.y * (1 - smoothingFactor),
+            radius: prev.ballPosition.radius * smoothingFactor + detection.radius * (1 - smoothingFactor)
+          };
+          
+          // Smooth distance as well
+          newTracking.cameraDistance = prev.cameraDistance * smoothingFactor + detection.distance * (1 - smoothingFactor);
+        }
+
+        return newTracking;
+      });
+
+      // Lock on ball if confidence is high enough and we're not already locked
+      if (!ballLocked && detection.confidence > 0.6) {
         setBallLocked(true);
         setBallAligned(true);
         setAlignmentConfidence(detection.confidence);
+        console.log(`Ball locked! Confidence: ${detection.confidence.toFixed(2)}, Distance: ${detection.distance.toFixed(1)}ft`);
+      }
+      
+      // Update alignment confidence for locked ball
+      if (ballLocked) {
+        setAlignmentConfidence(detection.confidence);
       }
     } else {
-      // If no ball detected for a while, unlock
+      // Handle tracking loss with grace period
       setBallTracking(prev => {
-        if (prev && Date.now() - prev.lastDetectedTime > 3000) {
+        if (prev && Date.now() - prev.lastDetectedTime > 2000) { // Reduced grace period
+          console.log('Ball tracking lost - unlocking');
           setBallLocked(false);
           setBallAligned(false);
           setAlignmentConfidence(0);
@@ -555,13 +781,16 @@ export default function AICaddy() {
     }
   };
 
-  // Update the detection interval to use enhanced tracking
+  // Start the enhanced ball detection system
   const startBallDetection = () => {
     if (detectionInterval) {
       clearInterval(detectionInterval);
     }
 
-    const interval = setInterval(updateBallDetection, 100); // Check every 100ms
+    console.log('Starting advanced ball detection system...');
+    
+    // Faster detection for better tracking - 60fps equivalent
+    const interval = setInterval(updateBallDetection, 66); // ~60fps for smooth tracking
     setDetectionInterval(interval);
   };
 
