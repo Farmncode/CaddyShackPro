@@ -1,5 +1,5 @@
 import { useState } from "react";
-import BottomNavigation from "@/components/bottom-navigation";
+import HamburgerMenu from "@/components/hamburger-menu";
 import SocialFeed from "@/components/social-feed";
 import AICaddy from "@/components/ai-caddy";
 import PlayerDiscovery from "@/components/player-discovery";
@@ -39,10 +39,13 @@ export default function Home() {
     <div className="h-screen flex flex-col max-w-md mx-auto bg-background border-x border-border">
       {/* Header */}
       <header className="bg-card border-b border-border px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center space-x-2">
-          <i className="fas fa-golf-ball text-primary text-xl" data-testid="icon-logo"></i>
-          <span className="text-lg font-bold text-foreground">CaddyShack</span>
-          <span className="text-xs bg-accent text-accent-foreground px-2 py-0.5 rounded-full font-medium">PRO</span>
+        <div className="flex items-center space-x-3">
+          <HamburgerMenu activeTab={activeTab} onTabChange={setActiveTab} />
+          <div className="flex items-center space-x-2">
+            <i className="fas fa-golf-ball text-primary text-xl" data-testid="icon-logo"></i>
+            <span className="text-lg font-bold text-foreground">CaddyShack</span>
+            <span className="text-xs bg-accent text-accent-foreground px-2 py-0.5 rounded-full font-medium">PRO</span>
+          </div>
         </div>
         <div className="flex items-center space-x-4">
           <i className="fas fa-bell text-muted-foreground text-lg" data-testid="button-notifications"></i>
@@ -55,16 +58,13 @@ export default function Home() {
         {renderTabContent()}
       </div>
 
-      {/* Bottom Navigation */}
-      <BottomNavigation activeTab={activeTab} onTabChange={setActiveTab} />
-
       {/* Floating Action Button */}
-      <div className="fixed bottom-24 right-4 z-10">
+      <div className="fixed bottom-4 right-4 z-10">
         <button 
-          className="w-12 h-12 bg-accent text-accent-foreground rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors"
+          className="w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg flex items-center justify-center hover:bg-primary/90 transition-colors"
           data-testid="button-quick-post"
         >
-          <i className="fas fa-plus"></i>
+          <i className="fas fa-plus text-lg"></i>
         </button>
       </div>
     </div>

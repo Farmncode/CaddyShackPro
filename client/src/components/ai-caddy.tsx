@@ -1005,62 +1005,69 @@ export default function AICaddy() {
                       </div>
                     )}
                   </div>
-                  {/* Camera Controls Overlay */}
-                  <div className="absolute top-4 left-4 right-4 flex justify-between items-center">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={stopCamera}
-                      className="text-sm bg-red-600/80 hover:bg-red-700/80 text-white border-0"
-                      data-testid="button-close-camera"
-                    >
-                      <i className="fas fa-times mr-2"></i>
-                      Close
-                    </Button>
+                  {/* Camera Controls - Left Side Vertical */}
+                  <div className="absolute left-4 top-1/2 transform -translate-y-1/2 flex flex-col space-y-4">
                     <Button
                       size="sm"
                       variant="secondary"
                       onClick={switchCamera}
-                      className="text-sm bg-black/50 hover:bg-black/70 text-white border-0"
+                      className="w-12 h-12 p-0 bg-black/60 hover:bg-black/80 text-white border-0 rounded-full"
                       data-testid="button-switch-camera"
                     >
-                      <i className="fas fa-sync-alt mr-2"></i>
-                      Flip
+                      <i className="fas fa-sync-alt text-lg"></i>
                     </Button>
                   </div>
-                  {/* Camera Instructions Overlay */}
-                  <div className="absolute bottom-4 left-4 right-4 bg-black/80 text-white p-4 rounded-lg">
-                    <div className="text-center">
-                      <div className="text-lg font-medium mb-2">
-                        {ballLocked 
-                          ? '🔒 Ball Locked & Tracking!' 
-                          : ballTracking?.ballDetected
-                          ? '🎯 Ball Found - Locking On...'
-                          : '📷 AI Ball Detection Active'}
+                  
+                  {/* Camera Controls - Right Side Vertical */}
+                  <div className="absolute right-4 top-1/2 transform -translate-y-1/2 flex flex-col space-y-4">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={stopCamera}
+                      className="w-12 h-12 p-0 bg-red-600/80 hover:bg-red-700/90 text-white border-0 rounded-full"
+                      data-testid="button-close-camera"
+                    >
+                      <i className="fas fa-times text-lg"></i>
+                    </Button>
+                  </div>
+                  {/* Status Info - Top Center */}
+                  <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-black/80 text-white px-4 py-2 rounded-lg text-center min-w-max">
+                    <div className="text-sm font-medium">
+                      {ballLocked 
+                        ? '🔒 Ball Locked & Tracking!' 
+                        : ballTracking?.ballDetected
+                        ? '🎯 Ball Found - Locking...'
+                        : '🔍 AI Scanning...'}
+                    </div>
+                    {ballLocked && ballTracking && (
+                      <div className="text-xs opacity-80 mt-1">
+                        {ballTracking.cameraDistance.toFixed(1)}ft • {Math.round(ballTracking.trackingConfidence * 100)}%
                       </div>
-                      <div className="text-sm opacity-80 mb-3">
-                        {ballLocked 
-                          ? `Distance: ${ballTracking?.cameraDistance.toFixed(1)}ft • Tracking confidence: ${Math.round((ballTracking?.trackingConfidence || 0) * 100)}%`
-                          : ballTracking?.ballDetected
-                          ? 'AI detected a golf ball - Hold steady for lock-on'
-                          : 'AI is automatically scanning for golf balls in view'}
-                      </div>
-                      {ballLocked ? (
-                        <div className="flex items-center justify-center space-x-2">
-                          <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                          <span className="text-green-400 font-medium">Ready to track swing!</span>
-                        </div>
-                      ) : !ballTracking?.ballDetected && (
-                        <Button
-                          onClick={confirmBallDetection}
-                          variant="outline"
-                          className="bg-blue-600/20 hover:bg-blue-600/40 text-white border-blue-400 px-4 py-2"
-                          data-testid="button-manual-confirm"
-                        >
-                          <i className="fas fa-crosshairs mr-2"></i>
-                          Manual Lock (Backup)
-                        </Button>
-                      )}
+                    )}
+                  </div>
+
+                  {/* Manual Control - Bottom Center */}
+                  {!ballLocked && !ballTracking?.ballDetected && (
+                    <div className="absolute bottom-20 left-1/2 transform -translate-x-1/2">
+                      <Button
+                        onClick={confirmBallDetection}
+                        className="bg-blue-600/90 hover:bg-blue-700/90 text-white px-6 py-3 rounded-full"
+                        data-testid="button-manual-confirm"
+                      >
+                        <i className="fas fa-crosshairs mr-2"></i>
+                        Manual Lock
+                      </Button>
+                    </div>
+                  )}
+
+                  {/* Instructions - Bottom */}
+                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-black/60 text-white px-3 py-2 rounded text-center">
+                    <div className="text-sm">
+                      {ballLocked 
+                        ? 'Ready to track swing!'
+                        : ballTracking?.ballDetected
+                        ? 'Hold device steady for lock-on'
+                        : 'AI automatically detecting golf balls'}
                     </div>
                   </div>
                 </div>
