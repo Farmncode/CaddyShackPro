@@ -1,0 +1,69 @@
+import { useState } from "react";
+import BottomNavigation from "@/components/bottom-navigation";
+import SocialFeed from "@/components/social-feed";
+import AICaddy from "@/components/ai-caddy";
+import CaddyMarketplace from "@/components/caddy-marketplace";
+import DigitalScorecard from "@/components/digital-scorecard";
+import TeeTimeBooking from "@/components/tee-time-booking";
+import ProShop from "@/components/pro-shop";
+import Settings from "@/components/settings";
+
+export default function Home() {
+  const [activeTab, setActiveTab] = useState("feed");
+
+  const renderTabContent = () => {
+    switch (activeTab) {
+      case "feed":
+        return <SocialFeed />;
+      case "ai-caddy":
+        return <AICaddy />;
+      case "caddy":
+        return <CaddyMarketplace />;
+      case "scorecard":
+        return <DigitalScorecard />;
+      case "tee-times":
+        return <TeeTimeBooking />;
+      case "shop":
+        return <ProShop />;
+      case "settings":
+        return <Settings />;
+      default:
+        return <SocialFeed />;
+    }
+  };
+
+  return (
+    <div className="h-screen flex flex-col max-w-md mx-auto bg-background border-x border-border">
+      {/* Header */}
+      <header className="bg-card border-b border-border px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <i className="fas fa-golf-ball text-primary text-xl" data-testid="icon-logo"></i>
+          <span className="text-lg font-bold text-foreground">CaddyShack</span>
+          <span className="text-xs bg-accent text-accent-foreground px-2 py-0.5 rounded-full font-medium">PRO</span>
+        </div>
+        <div className="flex items-center space-x-4">
+          <i className="fas fa-bell text-muted-foreground text-lg" data-testid="button-notifications"></i>
+          <i className="fas fa-comment text-muted-foreground text-lg" data-testid="button-messages"></i>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-hidden">
+        {renderTabContent()}
+      </div>
+
+      {/* Bottom Navigation */}
+      <BottomNavigation activeTab={activeTab} onTabChange={setActiveTab} />
+
+      {/* Floating Action Button */}
+      <div className="fixed bottom-24 right-4 z-10">
+        <button 
+          className="w-12 h-12 bg-accent text-accent-foreground rounded-full shadow-lg flex items-center justify-center hover:bg-accent/90 transition-colors"
+          data-testid="button-quick-post"
+        >
+          <i className="fas fa-plus"></i>
+        </button>
+      </div>
+    </div>
+  );
+}
