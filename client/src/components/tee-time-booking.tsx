@@ -220,7 +220,7 @@ export default function TeeTimeBooking() {
   }, [selectedDate, selectedTime, playerCount]);
 
   // Handle booking confirmation
-  const handleBooking = async () => {
+  const handleBooking = () => {
     if (!selectedCourse || !selectedTime) {
       toast({
         title: "Missing Information",
@@ -230,45 +230,30 @@ export default function TeeTimeBooking() {
       return;
     }
 
-    try {
-      // Find the selected time slot for pricing
-      const selectedSlot = availableTimeSlots.find(slot => slot.time === selectedTime);
-      const totalPrice = selectedSlot ? (selectedSlot.price * playerCount) : (selectedCourse.price * playerCount);
-
-      // Create booking
-      await bookingMutation.mutateAsync({
-        courseId: selectedCourse.id,
-        bookingDate: selectedDate.toISOString().split('T')[0],
-        timeSlot: selectedTime,
-        playerCount: playerCount,
-        totalPrice: totalPrice.toString(),
-      });
-
-      setShowBookingModal(false);
-      setSelectedCourse(null);
+    // Validate booking date is not in the past
+    const bookingDateTime = new Date(`${selectedDate.toDateString()} ${selectedTime}`);
+    const now = new Date();
+    if (bookingDateTime < now) {
       toast({
-        title: "Booking Confirmed!",
-        description: `Your tee time at ${selectedCourse.name} for ${selectedDate.toLocaleDateString()} at ${selectedTime} has been confirmed.`,
+        title: "Invalid Time",
+        description: "Cannot book tee times in the past.",
+        variant: "destructive",
       });
-    } catch (error) {
-      console.error('Booking error:', error);
-      if (isUnauthorizedError(error as Error)) {
-        toast({
-          title: "Authentication Required",
-          description: "Please log in to book a tee time.",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 2000);
-      } else {
-        toast({
-          title: "Booking Failed",
-          description: "Unable to confirm your booking. Please try again.",
-          variant: "destructive",
-        });
-      }
+      return;
     }
+
+    // Find the selected time slot for pricing
+    const selectedSlot = availableTimeSlots.find(slot => slot.time === selectedTime);
+    const totalPrice = selectedSlot ? (selectedSlot.price * playerCount) : (selectedCourse.price * playerCount);
+
+    // Create booking using mutation
+    bookingMutation.mutate({
+      courseId: selectedCourse.id,
+      bookingDate: selectedDate.toISOString().split('T')[0],
+      timeSlot: selectedTime,
+      playerCount: playerCount,
+      totalPrice: totalPrice.toString(),
+    });
   };
 
   const { data: rawCourses, isLoading: coursesLoading } = useQuery<GolfCourse[]>({
@@ -432,34 +417,38 @@ END:VCALENDAR`;
     onSuccess: (booking) => {
       queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
       
+      // Close modal and clear selection
+      setShowBookingModal(false);
+      setSelectedCourse(null);
+      
+      toast({
+        title: "Booking Confirmed!",
+        description: `Your tee time at ${selectedCourse?.name} for ${selectedDate.toLocaleDateString()} at ${selectedTime} has been confirmed.`,
+      });
+      
       // Automatically add to calendar
       if (selectedCourse) {
         setTimeout(() => {
           addToCalendar(booking, selectedCourse);
         }, 1000);
       }
-      
-      toast({
-        title: "Success",
-        description: "Tee time booked and added to your calendar!",
-      });
-      setSelectedCourse(null);
     },
     onError: (error) => {
+      console.error('Booking mutation error:', error);
       if (isUnauthorizedError(error)) {
         toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
+          title: "Authentication Required",
+          description: "Please log in to book a tee time.",
           variant: "destructive",
         });
         setTimeout(() => {
           window.location.href = "/api/login";
-        }, 500);
+        }, 1000);
         return;
       }
       toast({
-        title: "Error",
-        description: "Failed to book tee time",
+        title: "Booking Failed",
+        description: "Unable to confirm your booking. Please try again.",
         variant: "destructive",
       });
     },
