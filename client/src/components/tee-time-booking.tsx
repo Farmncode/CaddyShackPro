@@ -111,7 +111,7 @@ export default function TeeTimeBooking() {
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState('distance');
   const [filters, setFilters] = useState<FilterOptions>({
-    maxDistance: 100,
+    maxDistance: 500,
     maxPrice: 600,
     minRating: 0,
     states: [],
@@ -162,24 +162,42 @@ export default function TeeTimeBooking() {
       return { ...course, distance };
     })
     .filter(course => {
-      // Apply filters
-      if (course.distance && course.distance > filters.maxDistance) return false;
+      // Apply filters only if they have meaningful values
+      // Distance filter: only apply if user location is available AND distance is calculated
+      if (userLocation && course.distance !== undefined && course.distance > filters.maxDistance) return false;
+      
+      // Price filter
       if (course.price && Number(course.price) > filters.maxPrice) return false;
+      
+      // Rating filter
       if (course.rating && Number(course.rating) < filters.minRating) return false;
+      
+      // State filter
       if (filters.states.length > 0 && course.state && !filters.states.includes(course.state)) return false;
+      
+      // Course type filter
       if (filters.courseTypes.length > 0 && course.courseType && !filters.courseTypes.includes(course.courseType)) return false;
+      
+      // Difficulty filter
       if (filters.difficulties.length > 0 && course.difficulty && !filters.difficulties.includes(course.difficulty)) return false;
+      
+      // Amenities filter
       if (filters.amenities.length > 0 && course.amenities) {
         const hasRequiredAmenities = filters.amenities.every(amenity => 
           course.amenities?.includes(amenity)
         );
         if (!hasRequiredAmenities) return false;
       }
-      return course.isOpen !== false; // Show only open courses
+      
+      // Only show open courses
+      return course.isOpen !== false;
     })
     .sort((a, b) => {
       switch (sortBy) {
         case 'distance':
+          // If user location not available, sort by name instead
+          if (!userLocation) return a.name.localeCompare(b.name);
+          if (!a.distance && !b.distance) return a.name.localeCompare(b.name);
           if (!a.distance) return 1;
           if (!b.distance) return -1;
           return a.distance - b.distance;
@@ -482,11 +500,20 @@ END:VCALENDAR`;
                     <Slider
                       value={[filters.maxDistance]}
                       onValueChange={(value) => setFilters(prev => ({ ...prev, maxDistance: value[0] }))}
-                      max={100}
-                      min={5}
-                      step={5}
+                      max={500}
+                      min={10}
+                      step={10}
                       className="w-full"
                     />
+                  </div>
+                )}
+                
+                {!userLocation && (
+                  <div className="p-3 bg-blue-50 dark:bg-blue-900 rounded border border-blue-200 dark:border-blue-700">
+                    <div className="text-sm text-blue-700 dark:text-blue-300">
+                      <i className="fas fa-info-circle mr-2"></i>
+                      Enable location to filter by distance and see nearby courses first.
+                    </div>
                   </div>
                 )}
                 
