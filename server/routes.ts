@@ -264,6 +264,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const bookingData = insertTeeTimeBookingSchema.parse({
         ...req.body,
         userId: req.user.claims.sub,
+        bookingDate: new Date(req.body.bookingDate),
       });
       
       // Check for conflicts (same course, date, and time)
