@@ -128,27 +128,43 @@ export default function AICaddy() {
     setCameraError(null);
     
     try {
+      console.log('Requesting camera access...');
       // Request camera access
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: facingMode,
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
         },
         audio: false
       });
       
+      console.log('Camera stream obtained:', stream);
       setCameraStream(stream);
       
       // Set video stream to video element
       if (videoRef.current) {
+        console.log('Setting video source...');
         videoRef.current.srcObject = stream;
         
-        // Ensure video plays
-        videoRef.current.onloadedmetadata = () => {
-          videoRef.current?.play().catch(e => console.error('Error playing video:', e));
-          console.log('Camera stream connected and playing');
+        // Force video to load and play
+        videoRef.current.onloadedmetadata = async () => {
+          try {
+            await videoRef.current?.play();
+            console.log('Video playing successfully:', videoRef.current?.videoWidth, 'x', videoRef.current?.videoHeight);
+          } catch (e) {
+            console.error('Error playing video:', e);
+          }
         };
+        
+        // Also try to play immediately 
+        setTimeout(async () => {
+          try {
+            await videoRef.current?.play();
+          } catch (e) {
+            console.log('Immediate play failed, waiting for loadedmetadata');
+          }
+        }, 100);
       }
       
       // Set camera ready after stream is established
@@ -1167,10 +1183,27 @@ export default function AICaddy() {
                     autoPlay
                     playsInline
                     muted
+                    controls={false}
                     className="w-full h-full object-cover"
+                    style={{ backgroundColor: 'black' }}
                     data-testid="camera-feed"
-                    onLoadedMetadata={() => {
+                    onLoadedMetadata={async () => {
                       console.log('Video loaded, dimensions:', videoRef.current?.videoWidth, 'x', videoRef.current?.videoHeight);
+                      try {
+                        await videoRef.current?.play();
+                        console.log('Video started playing from onLoadedMetadata');
+                      } catch (e) {
+                        console.error('Failed to play video in onLoadedMetadata:', e);
+                      }
+                    }}
+                    onCanPlay={async () => {
+                      console.log('Video can play');
+                      try {
+                        await videoRef.current?.play();
+                        console.log('Video started playing from onCanPlay');
+                      } catch (e) {
+                        console.error('Failed to play video in onCanPlay:', e);
+                      }
                     }}
                   />
                   {/* Hidden canvas for image processing */}
