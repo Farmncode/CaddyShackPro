@@ -111,8 +111,8 @@ export default function TeeTimeBooking() {
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState('distance');
   const [filters, setFilters] = useState<FilterOptions>({
-    maxDistance: 50,
-    maxPrice: 200,
+    maxDistance: 100,
+    maxPrice: 600,
     minRating: 0,
     states: [],
     amenities: [],
@@ -498,9 +498,9 @@ END:VCALENDAR`;
                   <Slider
                     value={[filters.maxPrice]}
                     onValueChange={(value) => setFilters(prev => ({ ...prev, maxPrice: value[0] }))}
-                    max={300}
+                    max={600}
                     min={20}
-                    step={10}
+                    step={20}
                     className="w-full"
                   />
                 </div>
@@ -603,8 +603,8 @@ END:VCALENDAR`;
                   variant="ghost"
                   size="sm"
                   onClick={() => setFilters({
-                    maxDistance: 50,
-                    maxPrice: 200,
+                    maxDistance: 100,
+                    maxPrice: 600,
                     minRating: 0,
                     states: [],
                     amenities: [],
@@ -625,8 +625,23 @@ END:VCALENDAR`;
             {!courses || courses.length === 0 ? (
               <div className="text-center p-6" data-testid="empty-state-courses">
                 <i className="fas fa-golf-ball text-4xl text-muted-foreground mb-4"></i>
-                <h3 className="text-lg font-semibold text-foreground mb-2">No courses available</h3>
-                <p className="text-muted-foreground">Check back later for available courses.</p>
+                <h3 className="text-lg font-semibold text-foreground mb-2">No courses match your filters</h3>
+                <p className="text-muted-foreground mb-3">Try adjusting your filters to see more courses.</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFilters({
+                    maxDistance: 100,
+                    maxPrice: 600,
+                    minRating: 0,
+                    states: [],
+                    amenities: [],
+                    courseTypes: [],
+                    difficulties: []
+                  })}
+                >
+                  Reset Filters
+                </Button>
               </div>
             ) : (
               courses.map((course) => (
