@@ -1,0 +1,92 @@
+The CaddyShack is a subscription-based golf platform ($4.99/month) that blends real-world golf services with cutting-edge AI features. It connects players with caddies, makes golf more social and interactive, and introduces AI-driven tools that help golfers improve their game in real time.
+
+⸻
+
+🔑 Core Features
+
+1. Caddy Marketplace
+	•	Golfers can browse available caddies, just like Uber/Lyft for caddies.
+	•	Each caddy sets their own hourly rate.
+	•	Caddies show which golf courses they’re most familiar with.
+	•	Player profiles include handicaps and caddy reviews.
+	•	Built-in ratings & reviews for transparency.
+
+⸻
+
+2. Tee Time Booking
+	•	Players can book real-time tee times.
+	•	Integrated with APIs like GolfNow or GolfCourseAPI.
+	•	Pulls available slots based on the golfer’s location.
+	•	Book caddies and tee times in the same flow.
+
+⸻
+
+3. AI Caddy (Core Highlight)
+
+A next-generation AI golf assistant that grows smarter with every game:
+	•	Real-time shot analysis (distance, trajectory, club selection).
+	•	Map-based planning with pin placements and hazards.
+	•	Voice-powered interaction – talk to your AI Caddy like a real one.
+	•	Swing analysis:
+	•	CoreMotion data (accel/gyro).
+	•	Vision+CoreML posture/form recognition.
+	•	Learning system that adapts to each player’s style over time.
+	•	Weather-aware strategies (wind, temperature, humidity).
+	•	Optional Apple Watch integration for biometrics and swing motion.
+	•	AR Visualization (ball flight path, shot tracer, putt line, slope heatmaps).
+
+⸻
+
+4. Social Network & Feed
+	•	Instagram-style feed (the default screen).
+	•	Share scorecards, highlights, and live updates.
+	•	Like, comment, and follow other players.
+	•	Optional live streaming integration.
+
+⸻
+
+5. Scorecards & Bets
+	•	Digital scorecard with par values for each hole.
+	•	Background image of a golf green for realism.
+	•	Slots for 4 players’ names.
+	•	Friendly betting/tracking features.
+	•	AI-generated post-game insights.
+
+⸻
+
+6. Commentator Mode
+	•	Proprietary AI voice announcer that calls your game in real time.
+	•	Dynamic, realistic sports announcer voices with accents to choose from.
+	•	AI blends performance data + weather + context for immersive commentary.
+	•	Voices selectable from the Settings tab.
+
+⸻
+
+7. Pro Shop & Ads
+	•	Pro shop feature with in-app purchases.
+	•	Targeted golf-related ads (location-based, in-game, and social feed).
+	•	Subscription tiers for ad-free premium experiences.
+
+⸻
+
+8. Settings & Customization
+	•	Dedicated Settings tab with golf ball–styled icon.
+	•	Voice selection for commentator mode.
+	•	Membership tier upgrades (standard, premium, enterprise).
+	•	Personalization options for AI Caddy preferences.
+
+⸻
+
+💰 Business Model
+	•	Subscriptions: $4.99/month base.
+	•	In-app purchases: Premium AI features, AR tools, extra commentator voices.
+	•	Enterprise tier: Golf courses pay fees for integration.
+	•	Revenue share: The app takes a percentage from caddy fees.
+	•	Advertising: Targeted, in-game, and location-based ads.
+
+⸻
+
+🚀 Long-Term Vision
+	•	Expand globally to millions of users.
+	•	Evolve AI Caddy into a PGA-level assistant (used during professional matches).
+	•	Create the world’s smartest golf companion, blending coaching, caddying, and entertainment.
