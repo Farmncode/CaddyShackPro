@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +96,10 @@ export default function AICaddy() {
   const [cameraReady, setCameraReady] = useState(false);
   const [swingAnalytics, setSwingAnalytics] = useState<any>(null);
   const [showBallNavigation, setShowBallNavigation] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     // Get user's current location
@@ -110,27 +114,105 @@ export default function AICaddy() {
     }
   }, []);
 
-  const startBallTracer = () => {
+  const startBallTracer = async () => {
     setBallTracerActive(true);
     setCameraMode('ball-tracking');
-    // Simulate ball detection after camera setup
-    setTimeout(() => {
-      setBallTracking({
-        ballDetected: true,
-        cameraDistance: 6.5, // feet
-        swingDetected: false,
-        swingSpeed: 0,
-        ballSpeed: 0,
-        launchAngle: 0,
-        spinRate: 0,
-        flightPath: [],
-        estimatedDistance: 0,
-        apexHeight: 0,
-        ballLocation: { lat: 0, lng: 0 }
+    setCameraError(null);
+    
+    try {
+      // Request camera access
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: facingMode,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        audio: false
       });
-      setCameraReady(true);
-    }, 2000);
+      
+      setCameraStream(stream);
+      
+      // Set video stream to video element
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      
+      // Simulate ball detection after camera setup
+      setTimeout(() => {
+        setBallTracking({
+          ballDetected: true,
+          cameraDistance: 6.5, // feet
+          swingDetected: false,
+          swingSpeed: 0,
+          ballSpeed: 0,
+          launchAngle: 0,
+          spinRate: 0,
+          flightPath: [],
+          estimatedDistance: 0,
+          apexHeight: 0,
+          ballLocation: { lat: 0, lng: 0 }
+        });
+        setCameraReady(true);
+      }, 3000);
+      
+    } catch (error) {
+      console.error('Camera access error:', error);
+      setCameraError('Camera access denied or not available');
+    }
   };
+  
+  const stopCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach(track => track.stop());
+      setCameraStream(null);
+    }
+    setBallTracerActive(false);
+    setCameraMode('none');
+    setCameraReady(false);
+    setBallTracking(null);
+    setSwingAnalytics(null);
+    setShowBallNavigation(false);
+  };
+  
+  const switchCamera = async () => {
+    const newFacingMode = facingMode === 'user' ? 'environment' : 'user';
+    setFacingMode(newFacingMode);
+    
+    if (cameraStream) {
+      // Stop current stream
+      cameraStream.getTracks().forEach(track => track.stop());
+      
+      try {
+        // Start new stream with different camera
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: newFacingMode,
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+        
+        setCameraStream(stream);
+        
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error('Camera switch error:', error);
+        setCameraError('Unable to switch camera');
+      }
+    }
+  };
+  
+  // Cleanup camera stream on unmount
+  useEffect(() => {
+    return () => {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, [cameraStream]);
 
   const simulateSwing = () => {
     if (!ballTracking) return;
@@ -432,11 +514,11 @@ export default function AICaddy() {
             <Button
               variant={ballTracerActive ? "default" : "outline"}
               className="p-2 h-auto flex-col text-xs"
-              onClick={startBallTracer}
+              onClick={ballTracerActive ? stopCamera : startBallTracer}
               data-testid="button-ball-tracer"
             >
-              <i className="fas fa-route mb-1"></i>
-              Ball Tracer
+              <i className={`fas ${ballTracerActive ? 'fa-stop' : 'fa-route'} mb-1`}></i>
+              {ballTracerActive ? 'Stop Tracer' : 'Ball Tracer'}
               {cameraReady && <div className="text-xs text-green-400">✓ Ready</div>}
             </Button>
           </div>
@@ -465,14 +547,70 @@ export default function AICaddy() {
               )}
             </div>
 
+            {/* Live Camera Feed */}
+            {cameraStream && (
+              <div className="mb-4">
+                <div className="relative">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="w-full h-64 bg-black rounded-lg object-cover"
+                    data-testid="camera-feed"
+                  />
+                  {/* Camera Controls Overlay */}
+                  <div className="absolute top-2 right-2 flex space-x-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={switchCamera}
+                      className="text-xs"
+                      data-testid="button-switch-camera"
+                    >
+                      <i className="fas fa-sync-alt"></i>
+                    </Button>
+                  </div>
+                  {/* Camera Instructions Overlay */}
+                  <div className="absolute bottom-2 left-2 right-2 bg-black/70 text-white p-2 rounded text-xs">
+                    <div className="text-center">
+                      Position camera 6-8 feet behind the ball
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Camera Error */}
+            {cameraError && (
+              <div className="mb-4 p-3 bg-red-100 dark:bg-red-900 border border-red-300 dark:border-red-700 rounded">
+                <div className="flex items-center">
+                  <i className="fas fa-exclamation-triangle text-red-500 mr-2"></i>
+                  <div>
+                    <div className="text-sm font-medium text-red-700 dark:text-red-300">Camera Error</div>
+                    <div className="text-xs text-red-600 dark:text-red-400">{cameraError}</div>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 text-xs"
+                  onClick={startBallTracer}
+                  data-testid="button-retry-camera"
+                >
+                  Try Again
+                </Button>
+              </div>
+            )}
+
             {/* Camera Setup Instructions */}
-            {!ballTracking?.ballDetected && (
+            {!ballTracking?.ballDetected && !cameraStream && !cameraError && (
               <div className="space-y-3 mb-4">
                 <div className="text-center p-3 bg-white/50 dark:bg-black/20 rounded">
                   <i className="fas fa-video text-4xl text-primary mb-2"></i>
                   <div className="text-sm font-medium text-foreground">Setting up camera...</div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    Position your phone 6-8 feet behind the ball
+                    Requesting camera permissions
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-xs">
