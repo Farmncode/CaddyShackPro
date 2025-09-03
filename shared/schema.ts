@@ -56,11 +56,23 @@ export const caddies = pgTable("caddies", {
 export const golfCourses = pgTable("golf_courses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
-  location: varchar("location"),
+  location: varchar("location"), // Full address
+  city: varchar("city"),
+  state: varchar("state"),
+  zipCode: varchar("zip_code"),
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
   imageUrl: varchar("image_url"),
   rating: decimal("rating", { precision: 3, scale: 1 }),
   price: decimal("price", { precision: 8, scale: 2 }),
   holes: integer("holes").default(18),
+  difficulty: varchar("difficulty"), // easy, medium, hard, championship
+  phoneNumber: varchar("phone_number"),
+  website: varchar("website"),
+  amenities: text("amenities").array(), // pro_shop, restaurant, cart_rental, club_rental, practice_range
+  courseType: varchar("course_type"), // public, private, semi_private
+  driveTimeMinutes: integer("drive_time_minutes"), // calculated drive time
+  isOpen: boolean("is_open").default(true),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
