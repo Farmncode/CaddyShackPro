@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
-import { insertPostSchema, insertScorecardSchema, insertTeeTimeBookingSchema } from "@shared/schema";
+import { insertPostSchema, insertTeeTimeBookingSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -316,6 +316,105 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error cancelling booking:", error);
       res.status(400).json({ message: "Failed to cancel booking" });
+    }
+  });
+
+  // Enhanced Caddy Marketplace Routes
+  app.get('/api/caddies', async (req: any, res) => {
+    try {
+      const { latitude, longitude, radius = 25 } = req.query;
+      const caddies = await storage.getCaddies({ latitude, longitude, radius });
+      res.json(caddies);
+    } catch (error) {
+      console.error("Error fetching caddies:", error);
+      res.status(500).json({ message: "Failed to fetch caddies" });
+    }
+  });
+
+  app.post('/api/caddies/book', isAuthenticated, async (req: any, res) => {
+    try {
+      const bookingData = {
+        ...req.body,
+        userId: req.user.claims.sub,
+      };
+      
+      const booking = await storage.createCaddyBooking(bookingData);
+      res.json(booking);
+    } catch (error) {
+      console.error("Error creating caddy booking:", error);
+      res.status(400).json({ message: "Failed to create booking" });
+    }
+  });
+
+  app.get('/api/caddies/:id/reviews', async (req: any, res) => {
+    try {
+      const reviews = await storage.getCaddyReviews(req.params.id);
+      res.json(reviews);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
+  app.post('/api/caddies/reviews', isAuthenticated, async (req: any, res) => {
+    try {
+      const reviewData = {
+        ...req.body,
+        userId: req.user.claims.sub,
+      };
+      
+      const review = await storage.createCaddyReview(reviewData);
+      res.json(review);
+    } catch (error) {
+      console.error("Error creating review:", error);
+      res.status(400).json({ message: "Failed to create review" });
+    }
+  });
+
+  // Enhanced Social Features Routes
+  app.post('/api/posts/:id/like', isAuthenticated, async (req: any, res) => {
+    try {
+      const like = await storage.togglePostLike(req.params.id, req.user.claims.sub);
+      res.json(like);
+    } catch (error) {
+      console.error("Error toggling like:", error);
+      res.status(400).json({ message: "Failed to toggle like" });
+    }
+  });
+
+  app.post('/api/posts/:id/comments', isAuthenticated, async (req: any, res) => {
+    try {
+      const commentData = {
+        ...req.body,
+        postId: req.params.id,
+        userId: req.user.claims.sub,
+      };
+      
+      const comment = await storage.createPostComment(commentData);
+      res.json(comment);
+    } catch (error) {
+      console.error("Error creating comment:", error);
+      res.status(400).json({ message: "Failed to create comment" });
+    }
+  });
+
+  app.get('/api/posts/:id/comments', async (req: any, res) => {
+    try {
+      const comments = await storage.getPostComments(req.params.id);
+      res.json(comments);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      res.status(500).json({ message: "Failed to fetch comments" });
+    }
+  });
+
+  app.post('/api/users/:id/follow', isAuthenticated, async (req: any, res) => {
+    try {
+      const follow = await storage.toggleUserFollow(req.params.id, req.user.claims.sub);
+      res.json(follow);
+    } catch (error) {
+      console.error("Error toggling follow:", error);
+      res.status(400).json({ message: "Failed to toggle follow" });
     }
   });
 
