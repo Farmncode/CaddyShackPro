@@ -143,9 +143,6 @@ export default function AICaddy() {
       // Set camera ready after stream is established
       setCameraReady(true);
       
-      // Start alignment detection simulation
-      startAlignmentDetection();
-      
     } catch (error) {
       console.error('Camera access error:', error);
       setCameraError('Camera access denied or not available');
@@ -199,59 +196,34 @@ export default function AICaddy() {
     }
   };
   
-  // Simulate ball alignment detection with auto-lock
-  const startAlignmentDetection = () => {
-    const interval = setInterval(() => {
-      // Skip detection if ball is already locked
-      if (ballLocked) return;
-      
-      // Simulate alignment detection - in real implementation this would analyze the video feed
-      const confidence = Math.random();
-      setAlignmentConfidence(confidence);
-      
-      if (confidence > 0.8) {
-        setBallAligned(true);
-        setBallLocked(true); // Lock onto the ball immediately
-        setBallTracking({
-          ballDetected: true,
-          cameraDistance: 6.5,
-          swingDetected: false,
-          swingSpeed: 0,
-          ballSpeed: 0,
-          launchAngle: 0,
-          spinRate: 0,
-          flightPath: [],
-          estimatedDistance: 0,
-          apexHeight: 0,
-          ballLocation: { lat: 0, lng: 0 }
-        });
-        setAlignmentConfidence(1.0); // Set to max confidence when locked
-      } else {
-        setBallAligned(false);
-      }
-    }, 100); // Faster detection for quicker lock-on
-    
-    // Store interval for cleanup
-    return interval;
+  // Manual ball confirmation for accurate detection
+  const confirmBallDetection = () => {
+    setBallAligned(true);
+    setBallLocked(true);
+    setBallTracking({
+      ballDetected: true,
+      cameraDistance: 6.5,
+      swingDetected: false,
+      swingSpeed: 0,
+      ballSpeed: 0,
+      launchAngle: 0,
+      spinRate: 0,
+      flightPath: [],
+      estimatedDistance: 0,
+      apexHeight: 0,
+      ballLocation: { lat: 0, lng: 0 }
+    });
+    setAlignmentConfidence(1.0);
   };
   
   // Cleanup camera stream on unmount
   useEffect(() => {
-    let alignmentInterval: NodeJS.Timeout;
-    
-    if (cameraStream && ballTracerActive) {
-      alignmentInterval = startAlignmentDetection();
-    }
-    
     return () => {
       if (cameraStream) {
         cameraStream.getTracks().forEach(track => track.stop());
       }
-      if (alignmentInterval) {
-        clearInterval(alignmentInterval);
-      }
     };
-  }, [cameraStream, ballTracerActive]);
+  }, [cameraStream]);
 
   const simulateSwing = () => {
     if (!ballTracking) return;
@@ -572,7 +544,8 @@ export default function AICaddy() {
 
         {/* Ball Tracer Feature */}
         {ballTracerActive && (
-          <Card className="p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950 dark:to-red-950">
+          <div className={`${cameraStream ? 'fixed inset-0 z-50 bg-black' : ''}`}>
+            <Card className={`${cameraStream ? 'h-full bg-black border-0 rounded-none p-0' : 'p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950 dark:to-red-950'}`}>
             <div className="flex items-center justify-between mb-4">
               <h4 className="font-bold text-foreground flex items-center">
                 <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
@@ -587,91 +560,116 @@ export default function AICaddy() {
             </div>
 
             {/* Live Camera Feed */}
-            {cameraStream && (
-              <div className="mb-4">
-                <div className="relative">
+            {cameraStream ? (
+              <div className="h-full flex flex-col">
+                <div className="relative flex-1">
                   <video
                     ref={videoRef}
                     autoPlay
                     playsInline
                     muted
-                    className="w-full h-64 bg-black rounded-lg object-cover"
+                    className="w-full h-full bg-black object-cover"
                     data-testid="camera-feed"
                   />
                   {/* Ball Alignment Overlay */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <div 
-                      className={`w-24 h-24 rounded-full border-2 transition-all duration-300 ${
+                      className={`w-32 h-32 rounded-full border-2 transition-all duration-300 ${
                         ballLocked 
                           ? 'border-green-400 bg-green-400/20 border-solid' 
-                          : ballAligned
-                          ? 'border-yellow-400 bg-yellow-400/10 border-dashed'
                           : 'border-white/70 border-dashed'
                       }`}
                       style={{
                         boxShadow: ballLocked 
                           ? '0 0 30px rgba(34, 197, 94, 0.5)' 
-                          : ballAligned
-                          ? '0 0 20px rgba(251, 191, 36, 0.3)'
                           : '0 0 10px rgba(255, 255, 255, 0.2)'
                       }}
                     >
                       {/* Center dot */}
                       <div className={`absolute inset-0 flex items-center justify-center`}>
-                        <div className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                          ballLocked ? 'bg-green-400 w-3 h-3' : ballAligned ? 'bg-yellow-400' : 'bg-white/70'
+                        <div className={`w-3 h-3 rounded-full transition-all duration-300 ${
+                          ballLocked ? 'bg-green-400 w-4 h-4' : 'bg-white/70'
                         }`} />
                       </div>
                       {/* Lock icon when locked */}
                       {ballLocked && (
-                        <div className="absolute -top-1 -right-1">
-                          <i className="fas fa-lock text-green-400 text-sm"></i>
+                        <div className="absolute -top-2 -right-2">
+                          <i className="fas fa-lock text-green-400 text-lg"></i>
                         </div>
                       )}
                       {/* Alignment status */}
-                      {ballLocked ? (
-                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-green-400 text-xs font-medium">
+                      {ballLocked && (
+                        <div className="absolute -bottom-10 left-1/2 transform -translate-x-1/2 text-green-400 text-sm font-medium">
                           🔒 LOCKED
-                        </div>
-                      ) : ballAligned && (
-                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-yellow-400 text-xs font-medium animate-pulse">
-                          Locking...
                         </div>
                       )}
                     </div>
                   </div>
                   {/* Camera Controls Overlay */}
-                  <div className="absolute top-2 right-2 flex space-x-2">
+                  <div className="absolute top-4 left-4 right-4 flex justify-between items-center">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={stopCamera}
+                      className="text-sm bg-red-600/80 hover:bg-red-700/80 text-white border-0"
+                      data-testid="button-close-camera"
+                    >
+                      <i className="fas fa-times mr-2"></i>
+                      Close
+                    </Button>
                     <Button
                       size="sm"
                       variant="secondary"
                       onClick={switchCamera}
-                      className="text-xs bg-black/50 hover:bg-black/70 text-white border-0"
+                      className="text-sm bg-black/50 hover:bg-black/70 text-white border-0"
                       data-testid="button-switch-camera"
                     >
-                      <i className="fas fa-sync-alt mr-1"></i>
+                      <i className="fas fa-sync-alt mr-2"></i>
                       Flip
                     </Button>
                   </div>
                   {/* Camera Instructions Overlay */}
-                  <div className="absolute bottom-2 left-2 right-2 bg-black/70 text-white p-2 rounded text-xs">
+                  <div className="absolute bottom-4 left-4 right-4 bg-black/80 text-white p-4 rounded-lg">
                     <div className="text-center">
-                      {ballLocked 
-                        ? '🔒 Ball locked! Ready to track swing' 
-                        : ballAligned
-                        ? '⚡ Locking onto ball...'
-                        : 'Center ball in the circle (6-8 feet behind ball)'}
-                    </div>
-                    {/* Alignment confidence indicator */}
-                    <div className="mt-1 h-1 bg-gray-600 rounded overflow-hidden">
-                      <div 
-                        className={`h-full transition-all duration-300 ${
-                          alignmentConfidence > 0.8 ? 'bg-green-400' : 'bg-yellow-400'
-                        }`}
-                        style={{ width: `${alignmentConfidence * 100}%` }}
-                      />
+                      <div className="text-lg font-medium mb-2">
+                        {ballLocked 
+                          ? '🔒 Ball locked! Ready to track swing' 
+                          : 'Position ball in the center circle'}
+                      </div>
+                      <div className="text-sm opacity-80 mb-3">
+                        {ballLocked 
+                          ? 'Distance: 6.5ft • Perfect alignment' 
+                          : 'Stand 6-8 feet behind the ball'}
+                      </div>
+                      {!ballLocked && (
+                        <Button
+                          onClick={confirmBallDetection}
+                          className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2"
+                          data-testid="button-confirm-ball"
+                        >
+                          <i className="fas fa-crosshairs mr-2"></i>
+                          Ball in Position
+                        </Button>
+                      )}
                     </div>
                   </div>
+                </div>
+              </div>
+            ) : (
+              /* Non-camera content when camera is not active */
+              <div className="p-4">
+                {/* Header section for non-camera mode */}
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="font-bold text-foreground flex items-center">
+                    <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
+                    Advanced Ball Tracer
+                  </h4>
+                  {cameraReady && (
+                    <div className="flex items-center space-x-1">
+                      <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                      <span className="text-xs text-green-600 font-medium">READY</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -842,6 +840,7 @@ export default function AICaddy() {
               </div>
             )}
           </Card>
+          </div>
         )}
 
         {/* GPS Ball Navigation */}
