@@ -141,11 +141,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.body,
         userId: req.user.claims.sub,
       });
+      
+      // Check for conflicts (same course, date, and time)
+      const existingBookings = await storage.getTeeTimeBookings(req.user.claims.sub);
+      const conflictingBooking = existingBookings.find(booking => 
+        booking.courseId === bookingData.courseId &&
+        booking.bookingDate?.toDateString() === bookingData.bookingDate?.toDateString() &&
+        booking.timeSlot === bookingData.timeSlot
+      );
+      
+      if (conflictingBooking) {
+        return res.status(409).json({ 
+          message: "This tee time is already booked. Please select a different time." 
+        });
+      }
+      
       const booking = await storage.createTeeTimeBooking(bookingData);
-      res.json(booking);
+      
+      // Return booking with course information for calendar integration
+      const bookingWithCourse = await storage.getTeeTimeBookingById(booking.id);
+      res.json(bookingWithCourse);
     } catch (error) {
       console.error("Error creating booking:", error);
       res.status(400).json({ message: "Failed to create booking" });
+    }
+  });
+
+  // Cancel booking
+  app.delete('/api/bookings/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const booking = await storage.getTeeTimeBookingById(req.params.id);
+      if (!booking || booking.userId !== req.user.claims.sub) {
+        return res.status(404).json({ message: "Booking not found" });
+      }
+      
+      // Check if booking can be cancelled (24 hours in advance)
+      const bookingDate = new Date(booking.bookingDate!);
+      const now = new Date();
+      const hoursUntilBooking = (bookingDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+      
+      if (hoursUntilBooking < 24) {
+        return res.status(400).json({ 
+          message: "Bookings can only be cancelled 24 hours in advance" 
+        });
+      }
+      
+      await storage.cancelTeeTimeBooking(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error cancelling booking:", error);
+      res.status(400).json({ message: "Failed to cancel booking" });
     }
   });
 

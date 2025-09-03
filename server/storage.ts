@@ -52,7 +52,9 @@ export interface IStorage {
 
   // Tee time operations
   getTeeTimeBookings(userId: string): Promise<(TeeTimeBooking & { course: GolfCourse | null })[]>;
+  getTeeTimeBookingById(id: string): Promise<(TeeTimeBooking & { course: GolfCourse | null }) | undefined>;
   createTeeTimeBooking(booking: InsertTeeTimeBooking): Promise<TeeTimeBooking>;
+  cancelTeeTimeBooking(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -199,9 +201,36 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(teeTimeBookings.createdAt));
   }
 
+  async getTeeTimeBookingById(id: string): Promise<(TeeTimeBooking & { course: GolfCourse | null }) | undefined> {
+    const [booking] = await db
+      .select({
+        id: teeTimeBookings.id,
+        userId: teeTimeBookings.userId,
+        courseId: teeTimeBookings.courseId,
+        bookingDate: teeTimeBookings.bookingDate,
+        timeSlot: teeTimeBookings.timeSlot,
+        playerCount: teeTimeBookings.playerCount,
+        totalPrice: teeTimeBookings.totalPrice,
+        status: teeTimeBookings.status,
+        createdAt: teeTimeBookings.createdAt,
+        course: golfCourses,
+      })
+      .from(teeTimeBookings)
+      .leftJoin(golfCourses, eq(teeTimeBookings.courseId, golfCourses.id))
+      .where(eq(teeTimeBookings.id, id));
+    return booking as (TeeTimeBooking & { course: GolfCourse | null }) | undefined;
+  }
+
   async createTeeTimeBooking(booking: InsertTeeTimeBooking): Promise<TeeTimeBooking> {
     const [newBooking] = await db.insert(teeTimeBookings).values(booking).returning();
     return newBooking;
+  }
+
+  async cancelTeeTimeBooking(id: string): Promise<void> {
+    await db
+      .update(teeTimeBookings)
+      .set({ status: 'cancelled' })
+      .where(eq(teeTimeBookings.id, id));
   }
 }
 

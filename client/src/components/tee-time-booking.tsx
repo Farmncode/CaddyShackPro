@@ -199,15 +199,85 @@ export default function TeeTimeBooking() {
     retry: false,
   });
 
+  // Calendar utilities
+  const generateCalendarEvent = (booking: any, course: GolfCourse) => {
+    const startDate = new Date(booking.bookingDate);
+    const endDate = new Date(startDate.getTime() + (4 * 60 * 60 * 1000)); // 4 hours later
+    
+    const formatDateForCalendar = (date: Date) => {
+      return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    };
+
+    const title = `Golf at ${course.name}`;
+    const description = `Tee time for ${booking.playerCount} players\nCourse: ${course.name}\nAddress: ${course.location}\nPhone: ${course.phoneNumber || 'N/A'}\nTotal: $${booking.totalPrice}`;
+    const location = course.location || `${course.city}, ${course.state}`;
+
+    // Generate Google Calendar URL
+    const googleCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${formatDateForCalendar(startDate)}/${formatDateForCalendar(endDate)}&details=${encodeURIComponent(description)}&location=${encodeURIComponent(location)}`;
+
+    // Generate iCal content
+    const icalContent = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//CaddyShack//Golf Booking//EN
+BEGIN:VEVENT
+UID:${booking.id || Date.now()}@caddyshack.io
+DTSTAMP:${formatDateForCalendar(new Date())}
+DTSTART:${formatDateForCalendar(startDate)}
+DTEND:${formatDateForCalendar(endDate)}
+SUMMARY:${title}
+DESCRIPTION:${description.replace(/\n/g, '\\n')}
+LOCATION:${location}
+BEGIN:VALARM
+TRIGGER:-PT1H
+ACTION:DISPLAY
+DESCRIPTION:Golf tee time in 1 hour
+END:VALARM
+END:VEVENT
+END:VCALENDAR`;
+
+    return { googleCalendarUrl, icalContent, title, startDate, endDate };
+  };
+
+  const addToCalendar = (booking: any, course: GolfCourse) => {
+    const { googleCalendarUrl, icalContent, title } = generateCalendarEvent(booking, course);
+    
+    // Check if user is on mobile or desktop
+    const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    
+    if (isMobile) {
+      // For mobile, try to open native calendar app or download iCal file
+      const blob = new Blob([icalContent], { type: 'text/calendar' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `golf-${course.name.replace(/\s+/g, '-').toLowerCase()}-${selectedDate}.ics`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } else {
+      // For desktop, open Google Calendar
+      window.open(googleCalendarUrl, '_blank');
+    }
+  };
+
   const bookingMutation = useMutation({
     mutationFn: async (data: any) => {
       return await apiRequest("POST", "/api/bookings", data);
     },
-    onSuccess: () => {
+    onSuccess: (booking) => {
       queryClient.invalidateQueries({ queryKey: ["/api/bookings"] });
+      
+      // Automatically add to calendar
+      if (selectedCourse) {
+        setTimeout(() => {
+          addToCalendar(booking, selectedCourse);
+        }, 1000);
+      }
+      
       toast({
         title: "Success",
-        description: "Tee time booked successfully!",
+        description: "Tee time booked and added to your calendar!",
       });
       setSelectedCourse(null);
     },
@@ -241,9 +311,33 @@ export default function TeeTimeBooking() {
       return;
     }
 
+    // Validate booking date is not in the past
+    const bookingDateTime = new Date(`${selectedDate} ${selectedTime}`);
+    const now = new Date();
+    if (bookingDateTime < now) {
+      toast({
+        title: "Error",
+        description: "Cannot book tee times in the past",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate booking is not too far in advance (e.g., max 90 days)
+    const maxAdvanceDays = 90;
+    const maxDate = new Date(now.getTime() + (maxAdvanceDays * 24 * 60 * 60 * 1000));
+    if (bookingDateTime > maxDate) {
+      toast({
+        title: "Error",
+        description: `Cannot book more than ${maxAdvanceDays} days in advance`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     bookingMutation.mutate({
       courseId: selectedCourse.id,
-      bookingDate: new Date(`${selectedDate} ${selectedTime}`),
+      bookingDate: bookingDateTime,
       timeSlot: selectedTime,
       playerCount,
       totalPrice: Number(selectedCourse.price || 0) * playerCount,
@@ -678,42 +772,158 @@ export default function TeeTimeBooking() {
           </Card>
         )}
 
-        <Button
-          onClick={handleConfirmBooking}
-          disabled={!selectedCourse || bookingMutation.isPending}
-          className="w-full"
-          data-testid="button-confirm-booking"
-        >
-          {bookingMutation.isPending ? "Booking..." : "Confirm Booking"}
-        </Button>
+        <div className="space-y-4">
+          {/* Booking Terms */}
+          <div className="text-xs text-muted-foreground p-3 bg-muted rounded">
+            <p className="mb-2"><strong>Booking Terms:</strong></p>
+            <ul className="space-y-1 list-disc list-inside">
+              <li>Tee times are confirmed instantly</li>
+              <li>Event will be automatically added to your calendar</li>
+              <li>Arrive 15 minutes before your tee time</li>
+              <li>Cancellations must be made 24 hours in advance</li>
+              <li>No-shows will be charged the full amount</li>
+            </ul>
+          </div>
+          
+          <Button
+            onClick={handleConfirmBooking}
+            disabled={!selectedCourse || bookingMutation.isPending}
+            className="w-full"
+            data-testid="button-confirm-booking"
+          >
+            {bookingMutation.isPending ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Booking & Adding to Calendar...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-calendar-plus mr-2"></i>
+                Book Tee Time & Add to Calendar
+              </>
+            )}
+          </Button>
+        </div>
 
-        {/* Recent Bookings */}
+        {/* Upcoming Bookings */}
         {bookings && bookings.length > 0 && (
           <div className="mt-8">
-            <h3 className="font-semibold text-foreground mb-3">Recent Bookings</h3>
+            <h3 className="font-semibold text-foreground mb-3">Your Tee Times</h3>
             <div className="space-y-3">
-              {bookings.slice(0, 3).map((booking) => (
-                <Card key={booking.id} className="p-3" data-testid={`booking-${booking.id}`}>
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <div className="font-medium text-foreground">
-                        {booking.course?.name || "Golf Course"}
+              {bookings.map((booking) => {
+                const bookingDate = new Date(booking.bookingDate);
+                const now = new Date();
+                const isUpcoming = bookingDate > now;
+                const isPast = bookingDate < now;
+                const canCancel = isUpcoming && (bookingDate.getTime() - now.getTime()) > (24 * 60 * 60 * 1000); // 24 hours
+                
+                return (
+                  <Card key={booking.id} className={`p-4 ${isPast ? 'opacity-60' : ''}`} data-testid={`booking-${booking.id}`}>
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <div className="font-medium text-foreground">
+                            {booking.course?.name || "Golf Course"}
+                          </div>
+                          <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                            isPast ? 'bg-gray-100 text-gray-600' :
+                            isUpcoming ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                          }`}>
+                            {isPast ? 'Completed' : isUpcoming ? 'Upcoming' : 'Today'}
+                          </span>
+                        </div>
+                        
+                        <div className="space-y-1 text-sm text-muted-foreground">
+                          <div className="flex items-center">
+                            <i className="fas fa-calendar mr-2 w-4"></i>
+                            {bookingDate.toLocaleDateString('en-US', { 
+                              weekday: 'long', 
+                              year: 'numeric', 
+                              month: 'long', 
+                              day: 'numeric' 
+                            })}
+                          </div>
+                          <div className="flex items-center">
+                            <i className="fas fa-clock mr-2 w-4"></i>
+                            {booking.timeSlot}
+                          </div>
+                          <div className="flex items-center">
+                            <i className="fas fa-users mr-2 w-4"></i>
+                            {booking.playerCount} players
+                          </div>
+                          {booking.course?.location && (
+                            <div className="flex items-center">
+                              <i className="fas fa-map-marker-alt mr-2 w-4"></i>
+                              {booking.course.location}
+                            </div>
+                          )}
+                        </div>
+                        
+                        {/* Action Buttons */}
+                        {isUpcoming && (
+                          <div className="flex items-center gap-2 mt-3">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => booking.course && addToCalendar(booking, booking.course)}
+                              className="text-xs"
+                            >
+                              <i className="fas fa-calendar-plus mr-1"></i>
+                              Add to Calendar
+                            </Button>
+                            
+                            {canCancel && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs text-red-600 hover:text-red-700"
+                                onClick={() => {
+                                  if (confirm('Are you sure you want to cancel this booking? This action cannot be undone.')) {
+                                    // TODO: Implement cancellation API call
+                                    toast({
+                                      title: "Cancellation Request",
+                                      description: "Please contact the golf course to cancel your booking.",
+                                    });
+                                  }
+                                }}
+                              >
+                                <i className="fas fa-times mr-1"></i>
+                                Cancel
+                              </Button>
+                            )}
+                            
+                            {booking.course?.phoneNumber && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs"
+                                onClick={() => window.open(`tel:${booking.course?.phoneNumber}`)}
+                              >
+                                <i className="fas fa-phone mr-1"></i>
+                                Call Course
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div className="text-sm text-muted-foreground">
-                        {new Date(booking.bookingDate).toLocaleDateString()} at {booking.timeSlot}
+                      
+                      <div className="text-right">
+                        <div className="text-lg font-semibold text-accent">
+                          ${Number(booking.totalPrice || 0)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          total cost
+                        </div>
+                        {isUpcoming && (
+                          <div className="text-xs text-green-600 mt-1 font-medium">
+                            Confirmed
+                          </div>
+                        )}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-sm font-medium text-accent">
-                        ${booking.totalPrice}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {booking.playerCount} players
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           </div>
         )}
