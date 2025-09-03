@@ -34,10 +34,10 @@ export default function HamburgerMenu({ activeTab, onTabChange }: HamburgerMenuP
         variant="ghost"
         size="sm"
         onClick={() => setIsOpen(!isOpen)}
-        className="p-2"
+        className="p-2 hover:bg-accent border border-border"
         data-testid="button-menu"
       >
-        <i className={`fas ${isOpen ? 'fa-times' : 'fa-bars'} text-lg`}></i>
+        <i className={`fas ${isOpen ? 'fa-times' : 'fa-bars'} text-lg text-foreground`}></i>
       </Button>
 
       {/* Menu Overlay */}
