@@ -99,6 +99,8 @@ export default function AICaddy() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
+  const [ballAligned, setBallAligned] = useState(false);
+  const [alignmentConfidence, setAlignmentConfidence] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -137,23 +139,11 @@ export default function AICaddy() {
         videoRef.current.srcObject = stream;
       }
       
-      // Simulate ball detection after camera setup
-      setTimeout(() => {
-        setBallTracking({
-          ballDetected: true,
-          cameraDistance: 6.5, // feet
-          swingDetected: false,
-          swingSpeed: 0,
-          ballSpeed: 0,
-          launchAngle: 0,
-          spinRate: 0,
-          flightPath: [],
-          estimatedDistance: 0,
-          apexHeight: 0,
-          ballLocation: { lat: 0, lng: 0 }
-        });
-        setCameraReady(true);
-      }, 3000);
+      // Set camera ready after stream is established
+      setCameraReady(true);
+      
+      // Start alignment detection simulation
+      startAlignmentDetection();
       
     } catch (error) {
       console.error('Camera access error:', error);
@@ -172,6 +162,8 @@ export default function AICaddy() {
     setBallTracking(null);
     setSwingAnalytics(null);
     setShowBallNavigation(false);
+    setBallAligned(false);
+    setAlignmentConfidence(0);
   };
   
   const switchCamera = async () => {
@@ -205,14 +197,59 @@ export default function AICaddy() {
     }
   };
   
+  // Simulate ball alignment detection
+  const startAlignmentDetection = () => {
+    const interval = setInterval(() => {
+      // Simulate alignment detection - in real implementation this would analyze the video feed
+      const confidence = Math.random();
+      setAlignmentConfidence(confidence);
+      
+      if (confidence > 0.8) {
+        setBallAligned(true);
+        if (!ballTracking?.ballDetected) {
+          setBallTracking({
+            ballDetected: true,
+            cameraDistance: 6.5,
+            swingDetected: false,
+            swingSpeed: 0,
+            ballSpeed: 0,
+            launchAngle: 0,
+            spinRate: 0,
+            flightPath: [],
+            estimatedDistance: 0,
+            apexHeight: 0,
+            ballLocation: { lat: 0, lng: 0 }
+          });
+        }
+      } else {
+        setBallAligned(false);
+        if (ballTracking?.ballDetected) {
+          setBallTracking(null);
+        }
+      }
+    }, 500);
+    
+    // Store interval for cleanup
+    return interval;
+  };
+  
   // Cleanup camera stream on unmount
   useEffect(() => {
+    let alignmentInterval: NodeJS.Timeout;
+    
+    if (cameraStream && ballTracerActive) {
+      alignmentInterval = startAlignmentDetection();
+    }
+    
     return () => {
       if (cameraStream) {
         cameraStream.getTracks().forEach(track => track.stop());
       }
+      if (alignmentInterval) {
+        clearInterval(alignmentInterval);
+      }
     };
-  }, [cameraStream]);
+  }, [cameraStream, ballTracerActive]);
 
   const simulateSwing = () => {
     if (!ballTracking) return;
@@ -559,22 +596,62 @@ export default function AICaddy() {
                     className="w-full h-64 bg-black rounded-lg object-cover"
                     data-testid="camera-feed"
                   />
+                  {/* Ball Alignment Overlay */}
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div 
+                      className={`w-24 h-24 rounded-full border-2 border-dashed transition-all duration-300 ${
+                        ballAligned 
+                          ? 'border-green-400 bg-green-400/10' 
+                          : 'border-white/70'
+                      }`}
+                      style={{
+                        boxShadow: ballAligned 
+                          ? '0 0 20px rgba(34, 197, 94, 0.3)' 
+                          : '0 0 10px rgba(255, 255, 255, 0.2)'
+                      }}
+                    >
+                      {/* Center dot */}
+                      <div className={`absolute inset-0 flex items-center justify-center`}>
+                        <div className={`w-2 h-2 rounded-full ${
+                          ballAligned ? 'bg-green-400' : 'bg-white/70'
+                        }`} />
+                      </div>
+                      {/* Alignment status */}
+                      {ballAligned && (
+                        <div className="absolute -bottom-8 left-1/2 transform -translate-x-1/2 text-green-400 text-xs font-medium animate-pulse">
+                          Ball Aligned!
+                        </div>
+                      )}
+                    </div>
+                  </div>
                   {/* Camera Controls Overlay */}
                   <div className="absolute top-2 right-2 flex space-x-2">
                     <Button
                       size="sm"
                       variant="secondary"
                       onClick={switchCamera}
-                      className="text-xs"
+                      className="text-xs bg-black/50 hover:bg-black/70 text-white border-0"
                       data-testid="button-switch-camera"
                     >
-                      <i className="fas fa-sync-alt"></i>
+                      <i className="fas fa-sync-alt mr-1"></i>
+                      Flip
                     </Button>
                   </div>
                   {/* Camera Instructions Overlay */}
                   <div className="absolute bottom-2 left-2 right-2 bg-black/70 text-white p-2 rounded text-xs">
                     <div className="text-center">
-                      Position camera 6-8 feet behind the ball
+                      {ballAligned 
+                        ? 'Ball aligned! Ready to track swing' 
+                        : 'Center ball in the circle (6-8 feet behind ball)'}
+                    </div>
+                    {/* Alignment confidence indicator */}
+                    <div className="mt-1 h-1 bg-gray-600 rounded overflow-hidden">
+                      <div 
+                        className={`h-full transition-all duration-300 ${
+                          alignmentConfidence > 0.8 ? 'bg-green-400' : 'bg-yellow-400'
+                        }`}
+                        style={{ width: `${alignmentConfidence * 100}%` }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -604,7 +681,7 @@ export default function AICaddy() {
             )}
 
             {/* Camera Setup Instructions */}
-            {!ballTracking?.ballDetected && !cameraStream && !cameraError && (
+            {!cameraStream && !cameraError && (
               <div className="space-y-3 mb-4">
                 <div className="text-center p-3 bg-white/50 dark:bg-black/20 rounded">
                   <i className="fas fa-video text-4xl text-primary mb-2"></i>
@@ -631,23 +708,48 @@ export default function AICaddy() {
             )}
 
             {/* Ball Detection Status */}
-            {ballTracking?.ballDetected && !ballTracking.swingDetected && (
+            {cameraStream && (
               <div className="space-y-3 mb-4">
-                <div className="text-center p-3 bg-green-100 dark:bg-green-900 rounded">
-                  <i className="fas fa-golf-ball text-3xl text-green-500 mb-2"></i>
-                  <div className="text-sm font-medium text-green-700 dark:text-green-300">Ball Detected!</div>
-                  <div className="text-xs text-green-600 dark:text-green-400">
-                    Distance: {ballTracking.cameraDistance}ft • Ready to track
+                {ballAligned && ballTracking?.ballDetected ? (
+                  <div className="text-center p-3 bg-green-100 dark:bg-green-900 rounded border-2 border-green-300 dark:border-green-700">
+                    <i className="fas fa-golf-ball text-3xl text-green-500 mb-2 animate-bounce"></i>
+                    <div className="text-sm font-medium text-green-700 dark:text-green-300">Ball Locked & Ready!</div>
+                    <div className="text-xs text-green-600 dark:text-green-400">
+                      Distance: {ballTracking.cameraDistance}ft • Perfect alignment
+                    </div>
+                    <Button 
+                      onClick={simulateSwing}
+                      className="w-full mt-3 bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600 animate-pulse"
+                      data-testid="button-simulate-swing"
+                    >
+                      <i className="fas fa-golf-club mr-2"></i>
+                      Take Your Shot!
+                    </Button>
                   </div>
-                </div>
-                <Button 
-                  onClick={simulateSwing}
-                  className="w-full bg-gradient-to-r from-green-500 to-blue-500 hover:from-green-600 hover:to-blue-600"
-                  data-testid="button-simulate-swing"
-                >
-                  <i className="fas fa-golf-club mr-2"></i>
-                  Take Your Shot!
-                </Button>
+                ) : (
+                  <div className="text-center p-3 bg-yellow-100 dark:bg-yellow-900 rounded border-2 border-yellow-300 dark:border-yellow-700">
+                    <i className="fas fa-crosshairs text-3xl text-yellow-500 mb-2"></i>
+                    <div className="text-sm font-medium text-yellow-700 dark:text-yellow-300">
+                      {alignmentConfidence > 0.5 ? 'Almost there...' : 'Searching for ball...'}
+                    </div>
+                    <div className="text-xs text-yellow-600 dark:text-yellow-400">
+                      Center the ball in the alignment circle
+                    </div>
+                    {/* Alignment progress */}
+                    <div className="mt-2 flex items-center justify-center space-x-1">
+                      {[...Array(5)].map((_, i) => (
+                        <div 
+                          key={i}
+                          className={`w-2 h-2 rounded-full transition-all duration-300 ${
+                            (alignmentConfidence * 5) > i 
+                              ? 'bg-green-400' 
+                              : 'bg-gray-300 dark:bg-gray-600'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
