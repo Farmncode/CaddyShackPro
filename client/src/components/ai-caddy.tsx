@@ -143,6 +143,12 @@ export default function AICaddy() {
       // Set video stream to video element
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        
+        // Ensure video plays
+        videoRef.current.onloadedmetadata = () => {
+          videoRef.current?.play().catch(e => console.error('Error playing video:', e));
+          console.log('Camera stream connected and playing');
+        };
       }
       
       // Set camera ready after stream is established
@@ -151,7 +157,7 @@ export default function AICaddy() {
       // Start automatic ball detection
       setTimeout(() => {
         startBallDetection();
-      }, 1000); // Give camera time to initialize
+      }, 1500); // Give camera more time to initialize
       
     } catch (error) {
       console.error('Camera access error:', error);
@@ -201,6 +207,9 @@ export default function AICaddy() {
         
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          videoRef.current.onloadedmetadata = () => {
+            videoRef.current?.play().catch(e => console.error('Error playing video after switch:', e));
+          };
         }
       } catch (error) {
         console.error('Camera switch error:', error);
@@ -1135,30 +1144,34 @@ export default function AICaddy() {
         {ballTracerActive && (
           <div className={`${cameraStream ? 'fixed inset-0 z-50 bg-black' : ''}`}>
             <Card className={`${cameraStream ? 'h-full bg-black border-0 rounded-none p-0' : 'p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950 dark:to-red-950'}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h4 className="font-bold text-foreground flex items-center">
-                <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
-                Advanced Ball Tracer
-              </h4>
-              {cameraReady && (
-                <div className="flex items-center space-x-1">
-                  <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                  <span className="text-xs text-green-600 font-medium">READY</span>
+              {!cameraStream && (
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="font-bold text-foreground flex items-center">
+                    <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
+                    Advanced Ball Tracer
+                  </h4>
+                  {cameraReady && (
+                    <div className="flex items-center space-x-1">
+                      <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                      <span className="text-xs text-green-600 font-medium">READY</span>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
 
-            {/* Live Camera Feed */}
-            {cameraStream ? (
-              <div className="h-full flex flex-col">
-                <div className="relative flex-1">
+              {/* Live Camera Feed */}
+              {cameraStream ? (
+                <div className="h-full w-full relative">
                   <video
                     ref={videoRef}
                     autoPlay
                     playsInline
                     muted
-                    className="w-full h-full bg-black object-cover"
+                    className="w-full h-full object-cover"
                     data-testid="camera-feed"
+                    onLoadedMetadata={() => {
+                      console.log('Video loaded, dimensions:', videoRef.current?.videoWidth, 'x', videoRef.current?.videoHeight);
+                    }}
                   />
                   {/* Hidden canvas for image processing */}
                   <canvas
@@ -1300,25 +1313,18 @@ export default function AICaddy() {
                     </div>
                   </div>
                 </div>
-              </div>
-            ) : (
-              /* Non-camera content when camera is not active */
-              <div className="p-4">
-                {/* Header section for non-camera mode */}
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-bold text-foreground flex items-center">
-                    <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
-                    Advanced Ball Tracer
-                  </h4>
-                  {cameraReady && (
-                    <div className="flex items-center space-x-1">
-                      <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                      <span className="text-xs text-green-600 font-medium">READY</span>
+              ) : (
+                /* Non-camera content when camera is not active */
+                <div className="p-4">
+                  <div className="text-center p-3 bg-white/50 dark:bg-black/20 rounded">
+                    <i className="fas fa-video text-4xl text-primary mb-2"></i>
+                    <div className="text-sm font-medium text-foreground">Camera Ready</div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      Tap "Ball Tracer" to start detection
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Camera Error */}
             {cameraError && (
