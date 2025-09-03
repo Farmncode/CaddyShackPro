@@ -25,7 +25,7 @@ const voiceOptions = [
 
 export default function Settings() {
   const { toast } = useToast();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading } = useAuth() as { user: User | null; isLoading: boolean };
 
   const handleSignOut = () => {
     toast({

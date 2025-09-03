@@ -7,7 +7,8 @@ export default function BottomNavigation({ activeTab, onTabChange }: BottomNavig
   const tabs = [
     { id: "feed", icon: "fas fa-home", label: "Feed" },
     { id: "ai-caddy", icon: "fas fa-robot", label: "AI Caddy" },
-    { id: "caddy", icon: "fas fa-users", label: "Caddies" },
+    { id: "players", icon: "fas fa-user-friends", label: "Players" },
+    { id: "caddy", icon: "fas fa-user-tie", label: "Caddies" },
     { id: "scorecard", icon: "fas fa-clipboard-list", label: "Score" },
     { id: "tee-times", icon: "fas fa-calendar-alt", label: "Tee Times" },
     { id: "shop", icon: "fas fa-shopping-bag", label: "Shop" },

@@ -2,6 +2,7 @@ import { useState } from "react";
 import BottomNavigation from "@/components/bottom-navigation";
 import SocialFeed from "@/components/social-feed";
 import AICaddy from "@/components/ai-caddy";
+import PlayerDiscovery from "@/components/player-discovery";
 import CaddyMarketplace from "@/components/caddy-marketplace";
 import DigitalScorecard from "@/components/digital-scorecard";
 import TeeTimeBooking from "@/components/tee-time-booking";
@@ -17,6 +18,8 @@ export default function Home() {
         return <SocialFeed />;
       case "ai-caddy":
         return <AICaddy />;
+      case "players":
+        return <PlayerDiscovery />;
       case "caddy":
         return <CaddyMarketplace />;
       case "scorecard":

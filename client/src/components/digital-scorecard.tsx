@@ -22,12 +22,13 @@ export default function DigitalScorecard() {
   const queryClient = useQueryClient();
   const [currentScorecard, setCurrentScorecard] = useState<Scorecard | null>(null);
   const [playerNames, setPlayerNames] = useState<string[]>(["", "", "", ""]);
-  const [scores, setScores] = useState<Record<string, number[]>>(
-    Array.from({ length: 18 }, (_, i) => [`hole${i + 1}`, [0, 0, 0, 0]]).reduce(
-      (acc, [hole, holeScores]) => ({ ...acc, [hole]: holeScores }),
-      {}
-    )
-  );
+  const [scores, setScores] = useState<Record<string, number[]>>(() => {
+    const initialScores: Record<string, number[]> = {};
+    for (let i = 1; i <= 18; i++) {
+      initialScores[`hole${i}`] = [0, 0, 0, 0];
+    }
+    return initialScores;
+  });
 
   const { data: scorecards, isLoading } = useQuery<Scorecard[]>({
     queryKey: ["/api/scorecards"],
