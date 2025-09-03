@@ -113,6 +113,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Weather API routes
+  app.get('/api/weather/current', async (req, res) => {
+    try {
+      const { lat, lng } = req.query;
+      
+      if (!lat || !lng) {
+        return res.status(400).json({ message: "Latitude and longitude required" });
+      }
+      
+      const { weatherService } = await import('./weatherService');
+      const weather = await weatherService.getCurrentWeather(
+        parseFloat(lat as string), 
+        parseFloat(lng as string)
+      );
+      
+      if (!weather) {
+        return res.status(500).json({ message: "Failed to fetch weather data" });
+      }
+      
+      res.json(weather);
+    } catch (error) {
+      console.error("Error fetching current weather:", error);
+      res.status(500).json({ message: "Failed to fetch weather data" });
+    }
+  });
+
+  app.get('/api/weather/golf-conditions', async (req, res) => {
+    try {
+      const { lat, lng } = req.query;
+      
+      if (!lat || !lng) {
+        return res.status(400).json({ message: "Latitude and longitude required" });
+      }
+      
+      const { weatherService } = await import('./weatherService');
+      const weatherData = await weatherService.getWeatherData(
+        parseFloat(lat as string), 
+        parseFloat(lng as string)
+      );
+      
+      if (!weatherData) {
+        return res.status(500).json({ message: "Failed to fetch weather data" });
+      }
+      
+      const golfConditions = weatherService.analyzeGolfConditions(
+        weatherData.current, 
+        weatherData.hourly
+      );
+      
+      res.json({
+        weather: weatherData,
+        golfConditions
+      });
+    } catch (error) {
+      console.error("Error analyzing golf conditions:", error);
+      res.status(500).json({ message: "Failed to analyze golf conditions" });
+    }
+  });
+
+  // AI Caddy recommendations
+  app.post('/api/ai-caddy/recommendations', async (req, res) => {
+    try {
+      const { latitude, longitude, courses, targetDate, targetTime } = req.body;
+      
+      if (!latitude || !longitude) {
+        return res.status(400).json({ message: "User location required" });
+      }
+      
+      const { weatherService } = await import('./weatherService');
+      const { aiCaddyService } = await import('./aiCaddy');
+      
+      // Get weather data for the location
+      const weatherData = await weatherService.getWeatherData(latitude, longitude);
+      if (!weatherData) {
+        return res.status(500).json({ message: "Failed to fetch weather data" });
+      }
+      
+      // Analyze golf conditions
+      const golfConditions = weatherService.analyzeGolfConditions(
+        weatherData.current, 
+        weatherData.hourly
+      );
+      
+      // Generate AI recommendations
+      const recommendations = await aiCaddyService.generateCourseRecommendations({
+        userLocation: { latitude, longitude },
+        courses: courses || [],
+        weather: weatherData.current,
+        golfConditions,
+        targetDate,
+        targetTime
+      });
+      
+      res.json({
+        recommendations,
+        weather: weatherData,
+        golfConditions,
+        generatedAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Error generating AI recommendations:", error);
+      res.status(500).json({ message: "Failed to generate recommendations" });
+    }
+  });
+
   // Golf courses routes
   app.get('/api/courses', async (req, res) => {
     try {

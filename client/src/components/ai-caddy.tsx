@@ -16,12 +16,44 @@ interface PlayerStats {
 }
 
 interface WeatherConditions {
-  windSpeed: number;
-  windDirection: string;
   temperature: number;
+  feelsLike: number;
   humidity: number;
-  pressure: number;
+  windSpeed: number;
+  windDirection: number;
+  uvIndex: number;
   visibility: number;
+  precipitation: {
+    probability: number;
+    type?: 'RAIN' | 'SNOW' | 'ICE';
+  };
+  weatherType: string;
+  description: string;
+  isDaytime: boolean;
+}
+
+interface GolfConditions {
+  playability: 'excellent' | 'good' | 'fair' | 'poor' | 'unplayable';
+  score: number;
+  factors: {
+    temperature: { score: number; reason: string };
+    wind: { score: number; reason: string };
+    precipitation: { score: number; reason: string };
+    visibility: { score: number; reason: string };
+    comfort: { score: number; reason: string };
+  };
+  recommendations: string[];
+  bestTimeToPlay?: string;
+}
+
+interface CourseRecommendation {
+  course: any;
+  score: number;
+  reasons: string[];
+  weatherScore: number;
+  bestTimeToPlay?: string;
+  aiInsights: string;
+  confidence: number;
 }
 
 interface CourseData {
@@ -90,7 +122,7 @@ const mockCourseData: CourseData = {
 export default function AICaddy() {
   const [isListening, setIsListening] = useState(false);
   const [cameraMode, setCameraMode] = useState<'none' | 'ball-tracking' | 'green-reading' | 'yardage'>('none');
-  const [aiMode, setAiMode] = useState<'strategy' | 'analysis' | 'coaching'>('strategy');
+  const [aiMode, setAiMode] = useState<'strategy' | 'analysis' | 'coaching' | 'weather'>('weather');
   const [ballFound, setBallFound] = useState(false);
   const [shotPrediction, setShotPrediction] = useState<any>(null);
   const [ballTracking, setBallTracking] = useState<BallTrackingData | null>(null);
@@ -106,21 +138,107 @@ export default function AICaddy() {
   const [alignmentConfidence, setAlignmentConfidence] = useState(0);
   const [ballLocked, setBallLocked] = useState(false);
   const [detectionInterval, setDetectionInterval] = useState<NodeJS.Timeout | null>(null);
+  const [weather, setWeather] = useState<WeatherConditions | null>(null);
+  const [golfConditions, setGolfConditions] = useState<GolfConditions | null>(null);
+  const [courseRecommendations, setCourseRecommendations] = useState<CourseRecommendation[]>([]);
+  const [loadingWeather, setLoadingWeather] = useState(false);
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    // Get user's current location
+    // Get user's current location and fetch weather data
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((position) => {
-        setUserLocation({
+      navigator.geolocation.getCurrentPosition(async (position) => {
+        const location = {
           lat: position.coords.latitude,
           lng: position.coords.longitude,
           accuracy: position.coords.accuracy
-        });
+        };
+        setUserLocation(location);
+        
+        // Auto-fetch weather data when location is available
+        await fetchWeatherData(location.lat, location.lng);
       });
     }
   }, []);
+
+  // Fetch real-time weather data
+  const fetchWeatherData = async (lat: number, lng: number) => {
+    setLoadingWeather(true);
+    try {
+      const response = await fetch(`/api/weather/golf-conditions?lat=${lat}&lng=${lng}`);
+      if (response.ok) {
+        const data = await response.json();
+        setWeather(data.weather.current);
+        setGolfConditions(data.golfConditions);
+      } else {
+        console.error('Failed to fetch weather data');
+        // Fallback to mock data
+        setWeather({
+          temperature: 72,
+          feelsLike: 75,
+          humidity: 65,
+          windSpeed: 8,
+          windDirection: 225,
+          uvIndex: 6,
+          visibility: 10,
+          precipitation: { probability: 15 },
+          weatherType: 'CLEAR',
+          description: 'Clear skies',
+          isDaytime: true
+        });
+        setGolfConditions({
+          playability: 'excellent',
+          score: 85,
+          factors: {
+            temperature: { score: 90, reason: 'Perfect temperature for golf' },
+            wind: { score: 85, reason: 'Light breeze, minimal impact' },
+            precipitation: { score: 95, reason: 'No rain expected' },
+            visibility: { score: 100, reason: 'Excellent visibility' },
+            comfort: { score: 80, reason: 'Comfortable conditions' }
+          },
+          recommendations: ['Great day for golf!', 'Consider bringing sunscreen'],
+          bestTimeToPlay: '10:00 AM'
+        });
+      }
+    } catch (error) {
+      console.error('Weather fetch error:', error);
+    } finally {
+      setLoadingWeather(false);
+    }
+  };
+
+  // Fetch AI course recommendations
+  const fetchCourseRecommendations = async (courses: any[]) => {
+    if (!userLocation) return;
+    
+    setLoadingRecommendations(true);
+    try {
+      const response = await fetch('/api/ai-caddy/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          latitude: userLocation.lat,
+          longitude: userLocation.lng,
+          courses: courses,
+          targetDate: new Date().toISOString().split('T')[0],
+          targetTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+        })
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setCourseRecommendations(data.recommendations);
+      } else {
+        console.error('Failed to fetch recommendations');
+      }
+    } catch (error) {
+      console.error('Recommendations fetch error:', error);
+    } finally {
+      setLoadingRecommendations(false);
+    }
+  };
 
   const startBallTracer = async () => {
     setBallTracerActive(true);

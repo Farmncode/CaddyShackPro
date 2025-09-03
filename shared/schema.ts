@@ -194,6 +194,115 @@ export const insertTeeTimeBookingSchema = createInsertSchema(teeTimeBookings).om
 });
 
 // Types
+// User preferences and learning data
+export const userPreferences = pgTable("user_preferences", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  
+  // Golf preferences
+  preferredPlayTimes: text("preferred_play_times").array(), // e.g., ["morning", "afternoon", "evening"]
+  preferredWeatherConditions: text("preferred_weather_conditions").array(), // e.g., ["sunny", "overcast", "cool"]
+  skillLevel: varchar("skill_level"), // beginner, intermediate, advanced, pro
+  preferredCourseTypes: text("preferred_course_types").array(), // e.g., ["links", "parkland", "desert"]
+  
+  // Weather tolerance
+  minTemperature: integer("min_temperature").default(40),
+  maxTemperature: integer("max_temperature").default(95),
+  maxWindSpeed: integer("max_wind_speed").default(20),
+  maxPrecipitationChance: integer("max_precipitation_chance").default(30),
+  
+  // Learning data
+  totalRounds: integer("total_rounds").default(0),
+  averageScore: integer("average_score"),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Golf round data for AI learning
+export const golfRounds = pgTable("golf_rounds", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  courseId: varchar("course_id").notNull(),
+  courseName: varchar("course_name").notNull(),
+  
+  // Round details
+  playDate: timestamp("play_date").notNull(),
+  score: integer("score"),
+  holes: integer("holes").default(18),
+  
+  // Weather conditions during play
+  temperature: integer("temperature"),
+  windSpeed: integer("wind_speed"),
+  weatherCondition: varchar("weather_condition"),
+  precipitationChance: integer("precipitation_chance"),
+  
+  // Performance metrics
+  fairwaysHit: integer("fairways_hit"),
+  greensInRegulation: integer("greens_in_regulation"),
+  putts: integer("putts"),
+  
+  // User satisfaction
+  enjoymentRating: integer("enjoyment_rating"), // 1-5 stars
+  courseRating: integer("course_rating"), // 1-5 stars
+  wouldPlayAgain: boolean("would_play_again"),
+  
+  // Notes and feedback
+  notes: text("notes"),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Course weather recommendations
+export const courseRecommendations = pgTable("course_recommendations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  courseId: varchar("course_id").notNull(),
+  
+  // Recommendation details
+  recommendationDate: timestamp("recommendation_date").notNull(),
+  weatherScore: integer("weather_score"), // 0-100
+  playabilityRating: varchar("playability_rating"), // excellent, good, fair, poor, unplayable
+  
+  // Weather data at time of recommendation
+  temperature: integer("temperature"),
+  feelsLike: integer("feels_like"),
+  windSpeed: integer("wind_speed"),
+  precipitationChance: integer("precipitation_chance"),
+  weatherDescription: varchar("weather_description"),
+  
+  // AI reasoning
+  recommendationFactors: text("recommendation_factors").array(),
+  aiRecommendation: text("ai_recommendation"),
+  confidenceScore: integer("confidence_score"), // 0-100
+  
+  // User feedback
+  userAccepted: boolean("user_accepted"),
+  userRating: integer("user_rating"), // 1-5 stars if they played
+  
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Insert schemas for new tables
+export const insertUserPreferencesSchema = createInsertSchema(userPreferences).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertGolfRoundSchema = createInsertSchema(golfRounds).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCourseRecommendationSchema = createInsertSchema(courseRecommendations).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertCaddy = z.infer<typeof insertCaddySchema>;
@@ -207,3 +316,9 @@ export type Product = typeof products.$inferSelect;
 export type GolfCourse = typeof golfCourses.$inferSelect;
 export type InsertTeeTimeBooking = z.infer<typeof insertTeeTimeBookingSchema>;
 export type TeeTimeBooking = typeof teeTimeBookings.$inferSelect;
+export type UserPreferences = typeof userPreferences.$inferSelect;
+export type InsertUserPreferences = z.infer<typeof insertUserPreferencesSchema>;
+export type GolfRound = typeof golfRounds.$inferSelect;
+export type InsertGolfRound = z.infer<typeof insertGolfRoundSchema>;
+export type CourseRecommendation = typeof courseRecommendations.$inferSelect;
+export type InsertCourseRecommendation = z.infer<typeof insertCourseRecommendationSchema>;
