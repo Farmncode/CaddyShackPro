@@ -479,19 +479,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const elevenLabsService = new ElevenLabsService();
       
-      // For now, return simulated commentary response
-      // In production, this would generate actual audio
-      const voices = elevenLabsService.getAvailableVoices();
-      const selectedVoice = voices.find(v => v.id === voiceId);
-      
-      res.json({
-        text: text,
-        voiceId: voiceId,
-        voiceUsed: selectedVoice?.name || 'Unknown Voice',
-        situation: situation || 'general',
-        audioUrl: null, // Would contain actual audio URL in production
-        duration: 3000 // Simulated 3-second duration
-      });
+      try {
+        // Generate actual audio using ElevenLabs API
+        const voices = elevenLabsService.getAvailableVoices();
+        const selectedVoice = voices.find(v => v.id === voiceId);
+        const voiceName = selectedVoice?.name || 'Unknown Voice';
+        
+        // Use the actual ElevenLabs voice ID for generating speech
+        const audioBuffer = await elevenLabsService.generateSpeech(text, voiceId, voiceName);
+        
+        // Convert buffer to base64 for client playback
+        const audioBase64 = audioBuffer.toString('base64');
+        
+        res.json({
+          text: text,
+          voiceId: voiceId,
+          voiceUsed: voiceName,
+          situation: situation || 'general',
+          audioData: `data:audio/mpeg;base64,${audioBase64}`,
+          duration: Math.ceil(text.length * 50) // Estimate duration based on text length
+        });
+      } catch (apiError) {
+        console.warn("ElevenLabs API error, falling back to text response:", apiError);
+        // Fallback to text-only response if ElevenLabs API fails
+        const voices = elevenLabsService.getAvailableVoices();
+        const selectedVoice = voices.find(v => v.id === voiceId);
+        
+        res.json({
+          text: text,
+          voiceId: voiceId,
+          voiceUsed: selectedVoice?.name || 'Unknown Voice',
+          situation: situation || 'general',
+          audioData: null, // No audio data available
+          duration: 3000
+        });
+      }
     } catch (error) {
       console.error("Error generating commentary:", error);
       res.status(500).json({ message: "Failed to generate commentary" });

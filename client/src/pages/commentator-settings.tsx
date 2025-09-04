@@ -117,82 +117,58 @@ export default function CommentatorSettings() {
     setPlayingPreview(voiceId);
     
     try {
-      // Use browser's speech synthesis for voice previews
-      if ('speechSynthesis' in window) {
-        // Cancel any ongoing speech
-        window.speechSynthesis.cancel();
+      // Generate ultra-real voice using ElevenLabs API
+      const response = await fetch('/api/voices/commentary', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: text,
+          voiceId: voiceId,
+          situation: 'preview'
+        }),
+      });
+
+      if (response.ok) {
+        const result = await response.json();
         
-        const utterance = new SpeechSynthesisUtterance(text);
-        
-        // Get the selected voice name for styling
-        const selectedVoice = voices.find(v => v.id === voiceId);
-        const voiceName = selectedVoice?.name || 'Default';
-        
-        // Configure utterance based on voice style
-        switch (voiceId) {
-          case 'professional':
-            utterance.rate = 0.9;
-            utterance.pitch = 0.8;
-            utterance.volume = 0.9;
-            break;
-          case 'personality':
-            utterance.rate = 1.1;
-            utterance.pitch = 1.1;
-            utterance.volume = 1.0;
-            break;
-          case 'traditional':
-            utterance.rate = 0.8;
-            utterance.pitch = 0.7;
-            utterance.volume = 0.95;
-            break;
-          case 'analytical':
-            utterance.rate = 0.95;
-            utterance.pitch = 0.9;
-            utterance.volume = 0.9;
-            break;
-          case 'energetic':
-            utterance.rate = 1.2;
-            utterance.pitch = 1.2;
-            utterance.volume = 1.0;
-            break;
-          default:
-            utterance.rate = 1.0;
-            utterance.pitch = 1.0;
-            utterance.volume = 0.9;
+        if (result.audioData) {
+          // Play the actual ElevenLabs generated audio
+          const audio = new Audio(result.audioData);
+          audio.volume = settings.volume / 100;
+          
+          audio.onended = () => {
+            setPlayingPreview(null);
+          };
+          
+          audio.onerror = () => {
+            setPlayingPreview(null);
+            alert(`🎙️ ${result.voiceUsed} Commentary:\n\n"${result.text}"\n\n(Ultra-real audio preview failed, check your connection)`);
+          };
+          
+          try {
+            await audio.play();
+          } catch (playError) {
+            console.error('Audio playback error:', playError);
+            setPlayingPreview(null);
+            alert(`🎙️ ${result.voiceUsed} Commentary:\n\n"${result.text}"\n\n(Please click again to enable audio)`);
+          }
+        } else {
+          // Fallback message if no audio data available
+          alert(`🎙️ ${result.voiceUsed} Commentary:\n\n"${result.text}"\n\n(Ultra-real audio loading...)`);
+          setTimeout(() => setPlayingPreview(null), 2000);
         }
-        
-        // Try to use a male voice for more authentic golf commentary
-        const availableVoices = window.speechSynthesis.getVoices();
-        const maleVoice = availableVoices.find(voice => 
-          voice.name.includes('Male') || 
-          voice.name.includes('David') || 
-          voice.name.includes('Alex') ||
-          voice.name.includes('Daniel')
-        );
-        if (maleVoice) {
-          utterance.voice = maleVoice;
-        }
-        
-        utterance.onend = () => {
-          setPlayingPreview(null);
-        };
-        
-        utterance.onerror = () => {
-          setPlayingPreview(null);
-          alert(`🎙️ ${voiceName} Commentary:\n\n"${text}"\n\n(Audio preview unavailable)`);
-        };
-        
-        window.speechSynthesis.speak(utterance);
       } else {
-        // Fallback for browsers without speech synthesis
-        const selectedVoice = voices.find(v => v.id === voiceId);
-        alert(`🎙️ ${selectedVoice?.name || 'Voice'} Commentary:\n\n"${text}"\n\n(Audio preview unavailable in this browser)`);
-        setTimeout(() => setPlayingPreview(null), 1000);
+        throw new Error('API request failed');
       }
     } catch (error) {
-      console.error('Error generating preview:', error);
+      console.error('Error generating ultra-real voice preview:', error);
       setPlayingPreview(null);
-      alert('Error playing voice preview. Please try again.');
+      
+      // Fallback: Show text preview if ElevenLabs fails
+      const selectedVoice = voices.find(v => v.id === voiceId);
+      alert(`🎙️ ${selectedVoice?.name || 'Voice'} Commentary:\n\n"${text}"\n\n(Ultra-real voice temporarily unavailable)`);
     }
   };
 
