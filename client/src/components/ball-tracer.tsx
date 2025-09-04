@@ -97,6 +97,7 @@ export function BallTracer() {
   const [cameraOffset, setCameraOffset] = useState({ x: 0, y: 0 });
   const [lastFrameTime, setLastFrameTime] = useState(0);
   const [ballMotionState, setBallMotionState] = useState<'stationary' | 'moving' | 'stopped'>('stationary');
+  const [lastSignificantMotion, setLastSignificantMotion] = useState<number>(0);
   const [totalDistance, setTotalDistance] = useState(0);
   const [stats, setStats] = useState({
     ballSpeed: 0,
@@ -247,35 +248,63 @@ export function BallTracer() {
     }, 200);
   }, [currentCamera, initializeCamera]);
 
-  // Ball detection using color and motion analysis
+  // Enhanced ball detection with better filtering
   const detectBall = useCallback((ctx: CanvasRenderingContext2D, imageData: ImageData) => {
     const { data, width, height } = imageData;
     
-    // Simple ball detection - looking for white/bright circular objects
-    // This is a simplified version - in production you'd use more advanced CV
-    for (let y = 0; y < height; y += 8) {
-      for (let x = 0; x < width; x += 8) {
+    // Professional ball detection with stricter criteria
+    let bestCandidate = null;
+    let bestScore = 0;
+    
+    for (let y = 10; y < height - 10; y += 6) {
+      for (let x = 10; x < width - 10; x += 6) {
         const i = (y * width + x) * 4;
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
         const brightness = (r + g + b) / 3;
         
-        if (brightness > 200 && Math.abs(r - g) < 30 && Math.abs(g - b) < 30) {
-          return {
-            x,
-            y,
-            timestamp: Date.now(),
-            confidence: Math.min(brightness / 255, 1)
-          };
+        // More strict criteria for golf ball detection
+        if (brightness > 220 && brightness < 250) { // Very bright but not overexposed
+          const colorBalance = Math.abs(r - g) + Math.abs(g - b) + Math.abs(r - b);
+          
+          if (colorBalance < 45) { // White/neutral colored
+            // Check surrounding pixels for circular pattern
+            let circularScore = 0;
+            const radius = 8;
+            for (let angle = 0; angle < 360; angle += 45) {
+              const radian = (angle * Math.PI) / 180;
+              const checkX = Math.round(x + Math.cos(radian) * radius);
+              const checkY = Math.round(y + Math.sin(radian) * radius);
+              
+              if (checkX >= 0 && checkX < width && checkY >= 0 && checkY < height) {
+                const checkI = (checkY * width + checkX) * 4;
+                const checkBrightness = (data[checkI] + data[checkI + 1] + data[checkI + 2]) / 3;
+                if (checkBrightness > 180) {
+                  circularScore++;
+                }
+              }
+            }
+            
+            const totalScore = brightness + circularScore * 10;
+            if (totalScore > bestScore && circularScore >= 4) {
+              bestScore = totalScore;
+              bestCandidate = {
+                x,
+                y,
+                timestamp: Date.now(),
+                confidence: Math.min(totalScore / 300, 1)
+              };
+            }
+          }
         }
       }
     }
     
-    return null;
+    return bestCandidate;
   }, []);
 
-  // Professional trajectory update with motion compensation
+  // Professional trajectory update with motion validation
   const updateTrajectory = useCallback((position: BallPosition) => {
     const currentTime = Date.now();
     
@@ -306,10 +335,40 @@ export function BallTracer() {
     }
     
     setBallPosition(compensatedPosition);
+    
+    // CRITICAL FIX: Only add to trajectory if ball has moved significantly
     setTrajectory(prev => {
+      // If no previous trajectory, start with this position but don't draw yet
+      if (prev.length === 0) {
+        return [compensatedPosition];
+      }
+      
+      // Check if ball has moved enough to warrant adding to trajectory
+      const lastPosition = prev[prev.length - 1];
+      const pixelDistance = Math.sqrt(
+        Math.pow(compensatedPosition.x - lastPosition.x, 2) + 
+        Math.pow(compensatedPosition.y - lastPosition.y, 2)
+      );
+      
+      // PROFESSIONAL MOTION THRESHOLD: Only track if ball moves more than 5 pixels
+      const MOTION_THRESHOLD = 5.0;
+      
+      // Don't add point if movement is too small (eliminates false trajectories)
+      if (pixelDistance < MOTION_THRESHOLD) {
+        // Check trajectory timeout - clear if no motion for 3 seconds
+        const timeSinceLastPoint = currentTime - lastPosition.timestamp;
+        if (timeSinceLastPoint > 3000) {
+          console.log('🧹 Clearing stale trajectory (no motion for 3+ seconds)');
+          return []; // Clear stale trajectory
+        }
+        return prev; // Keep existing trajectory, don't add stationary detection
+      }
+      
+      // Record significant motion
+      setLastSignificantMotion(currentTime);
       const newTrajectory = [...prev, compensatedPosition];
       
-      // Professional motion analysis
+      // Professional motion analysis - only after significant movement detected
       if (newTrajectory.length > 1) {
         const latest = newTrajectory[newTrajectory.length - 1];
         const previous = newTrajectory[newTrajectory.length - 2];
@@ -523,16 +582,27 @@ export function BallTracer() {
       // [Professional ball tracking handled above]
       
       // Draw actual trajectory (RED LINE - Point A to Point B)
-      if (trajectory.length > 1) {
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(trajectory[0].x, trajectory[0].y);
+      // CRITICAL FIX: Only draw trajectory if ball has moved significantly (5+ points minimum)
+      if (trajectory.length >= 5) {
+        // Additional validation: check total distance traveled
+        const startPoint = trajectory[0];
+        const endPoint = trajectory[trajectory.length - 1];
+        const totalDistance = Math.sqrt(
+          Math.pow(endPoint.x - startPoint.x, 2) + 
+          Math.pow(endPoint.y - startPoint.y, 2)
+        );
         
-        for (let i = 1; i < trajectory.length; i++) {
-          ctx.lineTo(trajectory[i].x, trajectory[i].y);
-        }
-        ctx.stroke();
+        // Only draw if ball has moved at least 25 pixels total (professional threshold)
+        if (totalDistance >= 25) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(trajectory[0].x, trajectory[0].y);
+          
+          for (let i = 1; i < trajectory.length; i++) {
+            ctx.lineTo(trajectory[i].x, trajectory[i].y);
+          }
+          ctx.stroke();
         
         // Add trajectory markers every few points
         trajectory.forEach((point, index) => {
@@ -544,33 +614,34 @@ export function BallTracer() {
           }
         });
         
-        // Draw Point A and Point B labels
-        if (trajectory.length > 1) {
-          const pointA = trajectory[0];
-          const pointB = trajectory[trajectory.length - 1];
-          
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#ef4444';
-          ctx.lineWidth = 2;
-          ctx.font = `bold ${isIpad ? '16px' : '12px'} Arial`;
-          ctx.textAlign = 'center';
-          
-          // Point A
-          ctx.beginPath();
-          ctx.arc(pointA.x, pointA.y, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#ef4444';
-          ctx.fillText('A', pointA.x, pointA.y + 4);
-          
-          // Point B
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(pointB.x, pointB.y, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = '#ef4444';
-          ctx.fillText('B', pointB.x, pointB.y + 4);
+          // Draw Point A and Point B labels
+          if (trajectory.length > 1) {
+            const pointA = trajectory[0];
+            const pointB = trajectory[trajectory.length - 1];
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.font = `bold ${isIpad ? '16px' : '12px'} Arial`;
+            ctx.textAlign = 'center';
+            
+            // Point A
+            ctx.beginPath();
+            ctx.arc(pointA.x, pointA.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillText('A', pointA.x, pointA.y + 4);
+            
+            // Point B
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(pointB.x, pointB.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillText('B', pointB.x, pointB.y + 4);
+          }
         }
       }
       
@@ -662,7 +733,7 @@ export function BallTracer() {
   }, [isTracking, cameraInitialized, detectBall, updateTrajectory, trajectory, detectionSettings, 
       manualLockMode, lockedBall, touchPoints, ballMotionState, totalDistance, lastFrameTime]);
 
-  // Start/stop tracking
+  // Start/stop tracking with comprehensive reset
   const toggleTracking = useCallback(() => {
     if (!cameraInitialized) {
       toast({
@@ -678,9 +749,18 @@ export function BallTracer() {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
+      // Clear all tracking data to prevent false trajectories
+      clearTrajectory();
+      setLockedBall(null);
+      setBallMotionState('stationary');
+      setLastSignificantMotion(0);
+      console.log('🛑 Tracking stopped - all data cleared');
     } else {
       setIsTracking(true);
-      clearTrajectory(); // Use the professional reset
+      clearTrajectory(); // Professional reset before starting
+      setBallMotionState('stationary');
+      setLastSignificantMotion(0);
+      console.log('▶️ Tracking started - system ready');
       trackBall();
     }
   }, [isTracking, trackBall, cameraInitialized, toast]);
