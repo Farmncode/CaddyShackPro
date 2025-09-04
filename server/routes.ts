@@ -4,9 +4,8 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { GooglePlacesService } from "./services/googlePlaces";
 import { YouTubeMusicService } from "./services/youtubeMusic";
-import { ElevenLabsService } from "./services/elevenlabs";
 import { insertPostSchema, insertTeeTimeBookingSchema } from "@shared/schema";
-import { elevenLabsService } from "./elevenlabs";
+import { ElevenLabsService } from "./elevenlabs";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -485,7 +484,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const selectedVoice = voices.find(v => v.id === voiceId);
         const voiceName = selectedVoice?.name || 'Unknown Voice';
         
-        // Use the actual ElevenLabs voice ID for generating speech
+        // Use the actual ElevenLabs voice ID (voiceId is already the correct voice_id)
         const audioBuffer = await elevenLabsService.generateSpeech(text, voiceId, voiceName);
         
         // Convert buffer to base64 for client playback
