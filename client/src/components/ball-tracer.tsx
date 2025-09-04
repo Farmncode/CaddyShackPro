@@ -42,6 +42,13 @@ interface TouchPoint {
   timestamp: number;
 }
 
+interface BallCandidate {
+  x: number;
+  y: number;
+  timestamp: number;
+  id: string;
+}
+
 type CameraPermission = 'granted' | 'denied' | 'prompt' | 'loading';
 
 export function BallTracer() {
@@ -81,6 +88,9 @@ export function BallTracer() {
   } | null>(null);
   const [touchPoints, setTouchPoints] = useState<TouchPoint[]>([]);
   const [isIpad, setIsIpad] = useState(false);
+  const [ballCandidates, setBallCandidates] = useState<BallCandidate[]>([]);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState<BallCandidate | null>(null);
   const [stats, setStats] = useState({
     ballSpeed: 0,
     maxHeight: 0,
@@ -460,6 +470,39 @@ export function BallTracer() {
         }
       }
       
+      // Draw ball candidates awaiting confirmation
+      ballCandidates.forEach((candidate) => {
+        const age = Date.now() - candidate.timestamp;
+        const isSelected = selectedCandidate?.id === candidate.id;
+        
+        if (age < 10000) { // Keep candidates for 10 seconds
+          // Draw selection circle
+          ctx.strokeStyle = isSelected ? '#f59e0b' : '#8b5cf6';
+          ctx.lineWidth = isSelected ? 4 : 2;
+          ctx.setLineDash(isSelected ? [10, 5] : [5, 5]);
+          ctx.beginPath();
+          ctx.arc(candidate.x, candidate.y, 25, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          
+          // Draw question mark for unconfirmed candidates
+          if (!isSelected) {
+            ctx.fillStyle = '#8b5cf6';
+            ctx.font = `bold ${isIpad ? '20px' : '16px'} Arial`;
+            ctx.textAlign = 'center';
+            ctx.fillText('?', candidate.x, candidate.y + 5);
+          }
+          
+          // Draw "CONFIRM" text for selected candidate
+          if (isSelected) {
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = `bold ${isIpad ? '14px' : '12px'} Arial`;
+            ctx.textAlign = 'center';
+            ctx.fillText('GOLF BALL?', candidate.x, candidate.y - 35);
+          }
+        }
+      });
+
       // Draw touch points for iPad interaction feedback
       touchPoints.forEach((point, index) => {
         const age = Date.now() - point.timestamp;
@@ -480,8 +523,9 @@ export function BallTracer() {
         }
       });
       
-      // Clean up old touch points
+      // Clean up old touch points and candidates
       setTouchPoints(prev => prev.filter(p => Date.now() - p.timestamp < 2000));
+      setBallCandidates(prev => prev.filter(c => Date.now() - c.timestamp < 10000));
     } catch (error) {
       console.error('Tracking error:', error);
     }
@@ -520,7 +564,7 @@ export function BallTracer() {
     setStats({ ballSpeed: 0, maxHeight: 0, distance: 0, flightTime: 0 });
   }, []);
 
-  // Manual ball locking with touch/click
+  // Enhanced ball selection with confirmation
   const handleCanvasTouch = useCallback((event: React.TouchEvent | React.MouseEvent) => {
     if (!manualLockMode || !canvasRef.current) return;
     
@@ -540,17 +584,17 @@ export function BallTracer() {
     const x = ((clientX - rect.left) / rect.width) * canvas.width;
     const y = ((clientY - rect.top) / rect.height) * canvas.height;
     
-    const newLockedBall: BallPosition = {
+    // Create ball candidate for confirmation
+    const candidate: BallCandidate = {
       x: Math.round(x),
       y: Math.round(y),
       timestamp: Date.now(),
-      confidence: 1.0,
-      locked: true
+      id: `candidate-${Date.now()}`
     };
     
-    setLockedBall(newLockedBall);
-    setBallPosition(newLockedBall);
-    setManualLockMode(false);
+    setSelectedCandidate(candidate);
+    setBallCandidates(prev => [...prev, candidate]);
+    setShowConfirmation(true);
     
     // Add touch point for visual feedback
     setTouchPoints(prev => [...prev, {
@@ -560,19 +604,66 @@ export function BallTracer() {
     }]);
     
     toast({
-      title: "Ball Locked",
-      description: `Manual lock at (${Math.round(x)}, ${Math.round(y)})`,
+      title: "Ball Selected",
+      description: "Please confirm if this is a golf ball",
     });
   }, [manualLockMode, toast]);
+
+  // Confirm selected object as golf ball
+  const confirmGolfBall = useCallback(() => {
+    if (!selectedCandidate) return;
+    
+    const newLockedBall: BallPosition = {
+      x: selectedCandidate.x,
+      y: selectedCandidate.y,
+      timestamp: Date.now(),
+      confidence: 1.0,
+      locked: true
+    };
+    
+    setLockedBall(newLockedBall);
+    setBallPosition(newLockedBall);
+    setManualLockMode(false);
+    setShowConfirmation(false);
+    setSelectedCandidate(null);
+    setBallCandidates([]);
+    
+    toast({
+      title: "Golf Ball Confirmed",
+      description: `Tracking ball at (${selectedCandidate.x}, ${selectedCandidate.y})`,
+    });
+  }, [selectedCandidate, toast]);
+
+  // Reject selected object
+  const rejectSelection = useCallback(() => {
+    setShowConfirmation(false);
+    setSelectedCandidate(null);
+    setBallCandidates(prev => prev.filter(c => c.id !== selectedCandidate?.id));
+    
+    toast({
+      title: "Selection Cancelled",
+      description: "Touch another object to select a golf ball",
+    });
+  }, [selectedCandidate, toast]);
 
   // Toggle manual lock mode
   const toggleManualLock = useCallback(() => {
     setManualLockMode(!manualLockMode);
     if (!manualLockMode) {
+      // Clear any existing selections
+      setShowConfirmation(false);
+      setSelectedCandidate(null);
+      setBallCandidates([]);
+      
       toast({
-        title: "Manual Lock Mode",
-        description: isIpad ? "Tap on the screen to manually lock onto a ball" : "Click on the screen to manually lock onto a ball",
+        title: "Ball Selection Mode",
+        description: isIpad ? "Tap on a golf ball to select and confirm it" : "Click on a golf ball to select and confirm it",
       });
+    } else {
+      // Clear selections when exiting manual lock mode
+      setShowConfirmation(false);
+      setSelectedCandidate(null);
+      setBallCandidates([]);
     }
   }, [manualLockMode, isIpad, toast]);
 
@@ -741,6 +832,49 @@ export function BallTracer() {
                 touchAction: 'none' // Prevent scrolling on iPad
               }}
             />
+            
+            {/* Ball Confirmation Modal */}
+            {showConfirmation && selectedCandidate && (
+              <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 mx-4 max-w-sm w-full shadow-2xl">
+                  <div className="text-center">
+                    <div className="mb-4">
+                      <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <Target className="w-8 h-8 text-green-600" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                        Confirm Golf Ball
+                      </h3>
+                      <p className="text-sm text-gray-600">
+                        Is the selected object at position ({selectedCandidate.x}, {selectedCandidate.y}) a golf ball?
+                      </p>
+                    </div>
+                    
+                    <div className="flex space-x-3">
+                      <Button
+                        onClick={confirmGolfBall}
+                        className="flex-1 bg-green-600 hover:bg-green-700"
+                        data-testid="button-confirm-golf-ball"
+                      >
+                        ✓ Yes, Golf Ball
+                      </Button>
+                      <Button
+                        onClick={rejectSelection}
+                        variant="outline"
+                        className="flex-1"
+                        data-testid="button-reject-selection"
+                      >
+                        ✗ Not Golf Ball
+                      </Button>
+                    </div>
+                    
+                    <p className="text-xs text-gray-500 mt-3">
+                      {isIpad ? 'Tap' : 'Click'} to confirm or reject the selection
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
             
             {/* Always Visible Camera Controls */}
             <div className="absolute top-2 right-2 sm:top-4 sm:right-4 flex flex-col sm:flex-row space-y-1 sm:space-y-0 sm:space-x-2 z-30">
