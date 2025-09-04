@@ -288,11 +288,53 @@ export default function ActiveRound() {
             <button className="p-2 bg-gray-100 rounded-lg text-center text-sm font-medium hover:bg-gray-200">
               🔀 Shuffle
             </button>
-            <button className="p-2 bg-gray-100 rounded-lg text-center text-sm font-medium hover:bg-gray-200">
+            <button 
+              onClick={() => navigate('/music-settings')}
+              className="p-2 bg-gray-100 rounded-lg text-center text-sm font-medium hover:bg-gray-200"
+            >
               📱 Golf Playlist
             </button>
-            <button className="p-2 bg-gray-100 rounded-lg text-center text-sm font-medium hover:bg-gray-200">
+            <button 
+              onClick={() => navigate('/music-settings')}
+              className="p-2 bg-gray-100 rounded-lg text-center text-sm font-medium hover:bg-gray-200"
+            >
               🎵 Browse
+            </button>
+          </div>
+        </div>
+
+        {/* AI Commentary */}
+        <div className="feed-card p-4 mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-bold text-lg flex items-center space-x-2">
+              <Mic className="h-5 w-5 text-red-600" />
+              <span>AI Commentator</span>
+            </h3>
+            <button 
+              onClick={() => navigate('/commentator-settings')}
+              className="p-2 bg-gray-100 rounded-lg hover:bg-gray-200"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
+          </div>
+          
+          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-3">
+            <p className="text-sm font-medium text-red-900">🎙️ The Professional</p>
+            <p className="text-sm text-red-700">"Excellent execution on that approach shot! The ball flight looks perfect from this angle."</p>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-2">
+            <button 
+              onClick={() => alert('🎙️ Commentary: "Great shot selection! That 7-iron was perfect for this distance and wind condition."')}
+              className="p-2 bg-green-100 text-green-800 rounded-lg text-center text-sm font-medium hover:bg-green-200"
+            >
+              🎯 Shot Analysis
+            </button>
+            <button 
+              onClick={() => alert('🎙️ Commentary: "Stay confident! Every great player has shots like this. Focus on your next opportunity."')}
+              className="p-2 bg-blue-100 text-blue-800 rounded-lg text-center text-sm font-medium hover:bg-blue-200"
+            >
+              💪 Encouragement
             </button>
           </div>
         </div>

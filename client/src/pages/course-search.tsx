@@ -157,24 +157,43 @@ export default function CourseSearch() {
   ];
 
   useEffect(() => {
-    // Get user's location
+    // Get user's real GPS location
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocation({
+      async (position) => {
+        const userLocation = {
           lat: position.coords.latitude,
           lng: position.coords.longitude
-        });
+        };
+        setLocation(userLocation);
+        
+        try {
+          // Fetch real golf courses from Google Places API
+          const response = await fetch(
+            `/api/courses?latitude=${userLocation.lat}&longitude=${userLocation.lng}&radius=25`
+          );
+          
+          if (response.ok) {
+            const realCourses = await response.json();
+            setCourses(realCourses);
+          } else {
+            // Fallback to mock data if API fails
+            setCourses(mockCourses);
+          }
+        } catch (error) {
+          console.error('Error fetching real courses:', error);
+          setCourses(mockCourses);
+        } finally {
+          setLoading(false);
+        }
       },
       (error) => {
         console.error('Location error:', error);
-      }
+        // Fallback to mock courses if location fails
+        setCourses(mockCourses);
+        setLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
-
-    // Simulate loading courses
-    setTimeout(() => {
-      setCourses(mockCourses);
-      setLoading(false);
-    }, 1500);
   }, []);
 
   const filteredCourses = courses.filter(course =>

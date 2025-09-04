@@ -2,6 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { GooglePlacesService } from "./services/googlePlaces";
+import { YouTubeMusicService } from "./services/youtubeMusic";
+import { ElevenLabsService } from "./services/elevenlabs";
 import { insertPostSchema, insertTeeTimeBookingSchema } from "@shared/schema";
 import { elevenLabsService } from "./elevenlabs";
 
@@ -219,24 +222,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Golf courses routes
+  // Golf courses routes with real GPS integration
   app.get('/api/courses', async (req, res) => {
     try {
       const { latitude, longitude, radius } = req.query;
       
       // If location provided, fetch from Google Places API
       if (latitude && longitude) {
-        const { googlePlacesService } = await import('./googlePlaces');
+        const googlePlacesService = new GooglePlacesService();
         const lat = parseFloat(latitude as string);
         const lng = parseFloat(longitude as string);
         const searchRadius = radius ? parseInt(radius as string) * 1000 : 25000; // Convert km to meters
         
         console.log(`Fetching golf courses near ${lat}, ${lng} within ${searchRadius}m`);
         
-        const places = await googlePlacesService.findGolfCoursesNearby(lat, lng, searchRadius);
-        const courses = places.map(place => googlePlacesService.transformToGolfCourse(place));
+        const courses = await googlePlacesService.findNearbyGolfCourses({ lat, lng }, searchRadius);
         
-        console.log(`Returning ${courses.length} courses from Google Places`);
+        console.log(`Returning ${courses.length} courses from Google Places API`);
         res.json(courses);
       } else {
         // Fallback to database courses
@@ -419,9 +421,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Voice synthesis routes
+  // YouTube Music API Routes
+  app.get('/api/music/search', async (req, res) => {
+    try {
+      const { q, limit = 10 } = req.query;
+      const youtubeService = new YouTubeMusicService();
+      
+      const songs = await youtubeService.searchMusic(q as string, parseInt(limit as string));
+      res.json(songs);
+    } catch (error) {
+      console.error("Error searching music:", error);
+      res.status(500).json({ message: "Failed to search music" });
+    }
+  });
+
+  app.get('/api/music/playlists', async (req, res) => {
+    try {
+      const youtubeService = new YouTubeMusicService();
+      const playlists = await youtubeService.getGolfPlaylists();
+      res.json(playlists);
+    } catch (error) {
+      console.error("Error fetching playlists:", error);
+      res.status(500).json({ message: "Failed to fetch playlists" });
+    }
+  });
+
+  app.get('/api/music/current', async (req, res) => {
+    try {
+      const youtubeService = new YouTubeMusicService();
+      const currentSong = await youtubeService.getCurrentlyPlaying();
+      res.json(currentSong);
+    } catch (error) {
+      console.error("Error fetching current song:", error);
+      res.status(500).json({ message: "Failed to fetch current song" });
+    }
+  });
+
+  // ElevenLabs Voice Commentary Routes
   app.get('/api/voices/commentators', async (req, res) => {
     try {
+      const elevenLabsService = new ElevenLabsService();
       const voices = elevenLabsService.getAvailableVoices();
       res.json(voices);
     } catch (error) {
@@ -430,46 +469,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/voices/preview', async (req, res) => {
+  app.post('/api/voices/commentary', async (req, res) => {
     try {
-      const { voiceId, voiceStyle } = req.body;
+      const { text, voiceId, situation } = req.body;
       
-      if (!voiceId || !voiceStyle) {
-        return res.status(400).json({ message: "Voice ID and style are required" });
+      if (!text || !voiceId) {
+        return res.status(400).json({ message: "Text and voice ID are required" });
       }
 
-      const audioBuffer = await elevenLabsService.previewVoice(voiceId, voiceStyle);
-      
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Content-Length', audioBuffer.length);
-      res.send(audioBuffer);
-    } catch (error) {
-      console.error("Error generating voice preview:", error);
-      res.status(500).json({ message: "Failed to generate voice preview" });
-    }
-  });
-
-  app.post('/api/voices/commentary', isAuthenticated, async (req, res) => {
-    try {
-      const { text, voiceId, voiceStyle, situation } = req.body;
-      
-      if (!text || !voiceId || !voiceStyle) {
-        return res.status(400).json({ message: "Text, voice ID, and style are required" });
-      }
-
-      const audioBuffer = await elevenLabsService.generateCaddyCommentary(
+      const elevenLabsService = new ElevenLabsService();
+      const commentary = await elevenLabsService.generateCommentary({
         text,
         voiceId,
-        voiceStyle,
-        situation || 'analysis'
-      );
+        situation: situation || 'general'
+      });
       
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('Content-Length', audioBuffer.length);
-      res.send(audioBuffer);
+      res.json(commentary);
     } catch (error) {
       console.error("Error generating commentary:", error);
       res.status(500).json({ message: "Failed to generate commentary" });
+    }
+  });
+
+  // Caddy marketplace routes
+  app.get('/api/caddies/marketplace', async (req, res) => {
+    try {
+      const { latitude, longitude, radius = 25 } = req.query;
+      
+      if (!latitude || !longitude) {
+        return res.status(400).json({ message: "Location required for caddy search" });
+      }
+      
+      const caddies = await storage.getAvailableCaddies({
+        latitude: parseFloat(latitude as string),
+        longitude: parseFloat(longitude as string),
+        radius: parseInt(radius as string)
+      });
+      
+      res.json(caddies);
+    } catch (error) {
+      console.error("Error fetching marketplace caddies:", error);
+      res.status(500).json({ message: "Failed to fetch caddies" });
+    }
+  });
+
+  app.post('/api/caddies/profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const profileData = {
+        ...req.body,
+        userId: req.user.claims.sub,
+      };
+      
+      const profile = await storage.createOrUpdateCaddyProfile(profileData);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error creating caddy profile:", error);
+      res.status(400).json({ message: "Failed to create caddy profile" });
+    }
+  });
+
+  app.get('/api/caddies/profile/:userId', async (req, res) => {
+    try {
+      const profile = await storage.getCaddyProfile(req.params.userId);
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching caddy profile:", error);
+      res.status(500).json({ message: "Failed to fetch caddy profile" });
     }
   });
 

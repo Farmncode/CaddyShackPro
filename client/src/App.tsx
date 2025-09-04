@@ -21,6 +21,9 @@ import Settings from "@/pages/settings";
 import CourseSearch from "@/pages/course-search";
 import InviteFriends from "@/pages/invite-friends";
 import ActiveRound from "@/pages/active-round";
+import CaddyMarketplace from "@/pages/caddy-marketplace";
+import MusicSettings from "@/pages/music-settings";
+import CommentatorSettings from "@/pages/commentator-settings";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -46,6 +49,9 @@ function Router() {
           <Route path="/course-search" component={CourseSearch} />
           <Route path="/invite-friends" component={InviteFriends} />
           <Route path="/active-round" component={ActiveRound} />
+          <Route path="/caddy-marketplace" component={CaddyMarketplace} />
+          <Route path="/music-settings" component={MusicSettings} />
+          <Route path="/commentator-settings" component={CommentatorSettings} />
         </>
       )}
       <Route component={NotFound} />
