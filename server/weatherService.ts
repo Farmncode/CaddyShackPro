@@ -72,18 +72,61 @@ export interface GolfConditions {
 
 export class WeatherService {
   private apiKey: string;
-  private baseUrl = 'https://weather.googleapis.com/v1';
+  private baseUrl = 'https://api.openweathermap.org/data/2.5';
 
   constructor() {
-    this.apiKey = process.env.GOOGLE_PLACES_API_KEY || '';
+    this.apiKey = process.env.OPENWEATHERMAP_API_KEY || '';
     if (!this.apiKey) {
-      console.warn('Google API key not configured for weather service');
+      console.warn('OpenWeatherMap API key not configured for weather service');
     }
   }
 
-  // Get current weather conditions - temporarily returning mock data due to API limitations
+  // Get current weather conditions using OpenWeatherMap API
   async getCurrentWeather(latitude: number, longitude: number): Promise<WeatherCondition | null> {
-    // Return mock weather data until Google Weather API is properly configured
+    if (!this.apiKey) {
+      console.warn('No OpenWeatherMap API key available, using fallback data');
+      return this.getFallbackWeather();
+    }
+
+    try {
+      const response = await axios.get(`${this.baseUrl}/weather`, {
+        params: {
+          lat: latitude,
+          lon: longitude,
+          appid: this.apiKey,
+          units: 'imperial'
+        }
+      });
+
+      const data = response.data;
+      const now = new Date();
+      const sunrise = new Date(data.sys.sunrise * 1000);
+      const sunset = new Date(data.sys.sunset * 1000);
+      const isDaytime = now >= sunrise && now <= sunset;
+
+      return {
+        temperature: Math.round(data.main.temp),
+        feelsLike: Math.round(data.main.feels_like),
+        humidity: data.main.humidity,
+        windSpeed: Math.round(data.wind?.speed || 0),
+        windDirection: data.wind?.deg || 0,
+        uvIndex: 6, // UV data requires separate API call
+        visibility: Math.round((data.visibility || 10000) / 1609.34), // Convert meters to miles
+        precipitation: {
+          probability: data.rain ? 80 : data.clouds?.all > 70 ? 30 : 10,
+          type: data.rain ? 'RAIN' : data.snow ? 'SNOW' : undefined
+        },
+        weatherType: data.weather[0].main.toUpperCase(),
+        description: data.weather[0].description,
+        isDaytime
+      };
+    } catch (error) {
+      console.error('Error fetching weather from OpenWeatherMap:', error);
+      return this.getFallbackWeather();
+    }
+  }
+
+  private getFallbackWeather(): WeatherCondition {
     return {
       temperature: 72,
       feelsLike: 75,
@@ -102,9 +145,48 @@ export class WeatherService {
     };
   }
 
-  // Get hourly forecast (next 24 hours) - temporarily returning mock data due to API limitations
+  // Get hourly forecast (next 24 hours) using OpenWeatherMap API
   async getHourlyForecast(latitude: number, longitude: number): Promise<HourlyForecast[]> {
-    // Return mock hourly forecast until Google Weather API is properly configured
+    if (!this.apiKey) {
+      return this.getFallbackHourlyForecast();
+    }
+
+    try {
+      const response = await axios.get(`${this.baseUrl}/forecast`, {
+        params: {
+          lat: latitude,
+          lon: longitude,
+          appid: this.apiKey,
+          units: 'imperial'
+        }
+      });
+
+      const forecasts: HourlyForecast[] = [];
+      const hourlyData = response.data.list.slice(0, 8); // Next 24 hours (8 * 3-hour intervals)
+
+      for (const item of hourlyData) {
+        forecasts.push({
+          time: new Date(item.dt * 1000).toISOString(),
+          temperature: Math.round(item.main.temp),
+          feelsLike: Math.round(item.main.feels_like),
+          precipitation: {
+            probability: Math.round(item.pop * 100),
+            type: item.rain ? 'RAIN' : item.snow ? 'SNOW' : undefined
+          },
+          windSpeed: Math.round(item.wind?.speed || 0),
+          weatherType: item.weather[0].main.toUpperCase(),
+          description: item.weather[0].description
+        });
+      }
+
+      return forecasts;
+    } catch (error) {
+      console.error('Error fetching hourly forecast from OpenWeatherMap:', error);
+      return this.getFallbackHourlyForecast();
+    }
+  }
+
+  private getFallbackHourlyForecast(): HourlyForecast[] {
     const now = new Date();
     const forecasts: HourlyForecast[] = [];
     
@@ -112,13 +194,13 @@ export class WeatherService {
       const time = new Date(now.getTime() + i * 60 * 60 * 1000);
       forecasts.push({
         time: time.toISOString(),
-        temperature: 72 + Math.random() * 8 - 4, // 68-76°F range
-        feelsLike: 75 + Math.random() * 6 - 3, // 72-78°F range
+        temperature: 72 + Math.random() * 8 - 4,
+        feelsLike: 75 + Math.random() * 6 - 3,
         precipitation: {
-          probability: Math.floor(Math.random() * 30), // 0-30% chance
+          probability: Math.floor(Math.random() * 30),
           type: undefined
         },
-        windSpeed: 6 + Math.random() * 8, // 6-14 mph
+        windSpeed: 6 + Math.random() * 8,
         weatherType: 'CLEAR',
         description: 'Clear'
       });

@@ -72,7 +72,7 @@ export default function CreatePost() {
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
             </button>
-            <h1 className="text-xl font-bold text-gradient">Share Your Shot</h1>
+            <h1 className="text-xl font-bold text-gradient">CaddyShack Share</h1>
           </div>
           <button
             onClick={handlePost}

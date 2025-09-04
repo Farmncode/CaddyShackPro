@@ -147,7 +147,7 @@ export default function ProShop() {
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
             </button>
-            <h1 className="text-xl font-bold text-gradient">Pro Shop</h1>
+            <h1 className="text-xl font-bold text-gradient">CaddyShack Pro Shop</h1>
           </div>
           <div className="flex items-center space-x-2">
             <div className="relative">

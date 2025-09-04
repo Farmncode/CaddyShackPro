@@ -26,7 +26,7 @@ export default function AICaddyPage() {
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
             </button>
-            <h1 className="text-xl font-bold text-gradient">AI Golf Caddy</h1>
+            <h1 className="text-xl font-bold text-gradient">CaddyShack AI</h1>
           </div>
           <div className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-bold">
             🤖 LIVE

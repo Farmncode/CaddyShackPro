@@ -50,7 +50,7 @@ export default function Profile() {
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
             </button>
-            <h1 className="text-xl font-bold text-gradient">Profile</h1>
+            <h1 className="text-xl font-bold text-gradient">CaddyShack Profile</h1>
           </div>
           <button 
             className="p-2 hover:bg-gray-100 rounded-full"

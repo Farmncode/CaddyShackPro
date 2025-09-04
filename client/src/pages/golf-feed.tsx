@@ -110,7 +110,12 @@ export default function GolfFeed() {
       {/* Instagram-style Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 z-50 px-4 py-3">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-gradient">GolfAI</h1>
+          <div className="flex items-center space-x-2">
+            <h1 className="text-2xl font-bold text-gradient">CaddyShack</h1>
+            <div className="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold">
+              ⛳ LIVE
+            </div>
+          </div>
           <div className="flex items-center space-x-4">
             <Heart className="h-6 w-6 text-gray-700" />
             <MessageCircle className="h-6 w-6 text-gray-700" />

@@ -85,7 +85,7 @@ export default function Scorecard() {
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
             </button>
-            <h1 className="text-xl font-bold text-gradient">Scorecard</h1>
+            <h1 className="text-xl font-bold text-gradient">CaddyShack Scorecard</h1>
           </div>
           <div className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-bold">
             Hole {currentHole}/18

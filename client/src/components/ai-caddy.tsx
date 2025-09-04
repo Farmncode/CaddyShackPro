@@ -508,9 +508,22 @@ export default function AICaddy() {
         const audioBlob = await response.blob();
         const audioUrl = URL.createObjectURL(audioBlob);
         const audio = new Audio(audioUrl);
-        audio.play();
+        
+        // Enhanced audio playback with error handling
+        audio.onloadeddata = () => {
+          console.log('Audio loaded successfully');
+        };
+        
+        audio.onerror = (e) => {
+          console.error('Audio playback error:', e);
+        };
+        
+        await audio.play().catch(e => {
+          console.error('Audio play failed:', e);
+        });
       } else {
-        console.error('Failed to generate commentary');
+        const errorText = await response.text();
+        console.error('Failed to generate commentary:', response.status, errorText);
       }
     } catch (error) {
       console.error('Commentary generation error:', error);
@@ -526,15 +539,23 @@ export default function AICaddy() {
     
     try {
       console.log('Requesting camera access...');
-      // Request camera access
-      const stream = await navigator.mediaDevices.getUserMedia({
+      
+      // Check if getUserMedia is supported
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera access not supported on this device');
+      }
+      
+      // Request camera access with fallback options
+      const constraints = {
         video: {
           facingMode: facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
+          width: { ideal: 1920, min: 640 },
+          height: { ideal: 1080, min: 480 }
         },
         audio: false
-      });
+      };
+      
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
       
       console.log('Camera stream obtained:', stream);
       setCameraStream(stream);
@@ -574,7 +595,10 @@ export default function AICaddy() {
       
     } catch (error) {
       console.error('Camera access error:', error);
-      setCameraError('Camera access denied or not available');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      setCameraError(`Ball tracking unavailable: ${errorMessage}. Try enabling camera permissions or using a different device.`);
+      setBallTracerActive(false);
+      setCameraMode(null);
     }
   };
   
@@ -626,7 +650,8 @@ export default function AICaddy() {
         }
       } catch (error) {
         console.error('Camera switch error:', error);
-        setCameraError('Unable to switch camera');
+        const errorMessage = error instanceof Error ? error.message : 'Camera switch failed';
+        setCameraError(`Camera switch failed: ${errorMessage}`);
       }
     }
   };
