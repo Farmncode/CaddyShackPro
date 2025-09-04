@@ -52,11 +52,14 @@ export function BallTracer() {
   // Initialize camera access and get available devices
   const initializeCamera = useCallback(async () => {
     try {
-      console.log('🎥 Initializing camera...', { currentCamera });
+      console.log('🎥 STARTING CAMERA INITIALIZATION v2.0...', { currentCamera });
+      console.log('🔧 Window location:', window.location.href);
+      console.log('🔧 Is HTTPS?', window.location.protocol === 'https:');
       setCameraPermission('loading');
       
       // Check if mediaDevices is available
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.error('❌ Camera API not available');
         throw new Error('Camera API not supported in this browser');
       }
       
@@ -350,13 +353,14 @@ export function BallTracer() {
 
   // Initialize camera on component mount
   useEffect(() => {
-    console.log('🚀 Component mounted, auto-initializing camera...');
-    const timer = setTimeout(() => {
-      initializeCamera();
-    }, 500);
+    console.log('🚀 NEW BALL TRACER COMPONENT MOUNTED - Version 2.0');
+    console.log('📱 User agent:', navigator.userAgent);
+    console.log('🎥 Media devices available:', !!navigator.mediaDevices);
+    
+    // Immediate initialization attempt
+    initializeCamera();
     
     return () => {
-      clearTimeout(timer);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
@@ -378,8 +382,8 @@ export function BallTracer() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold">Ball Tracer</h1>
-          <p className="text-gray-600">Advanced golf ball tracking technology</p>
+          <h1 className="text-3xl font-bold">Ball Tracer v2.0</h1>
+          <p className="text-gray-600">Advanced golf ball tracking technology - UPDATED</p>
         </div>
         <div className="flex items-center space-x-2">
           <Badge variant={isTracking ? "default" : "secondary"}>
@@ -387,6 +391,9 @@ export function BallTracer() {
           </Badge>
           <Badge variant={cameraPermission === 'granted' ? 'default' : 'destructive'}>
             {cameraPermission}
+          </Badge>
+          <Badge variant="outline" className="bg-green-100 text-green-800">
+            NEW VERSION
           </Badge>
         </div>
       </div>
