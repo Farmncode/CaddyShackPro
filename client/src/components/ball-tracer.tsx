@@ -1326,9 +1326,9 @@ export function BallTracer() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-2 sm:space-y-0">
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold truncate">Ball Tracer v3.0</h1>
-          <p className="text-sm text-gray-600 hidden sm:block">Professional AI-Enhanced Tracking - Exceeds Trackman Capabilities</p>
-          <p className="text-xs text-gray-400 hidden sm:block">Build: {componentVersion} | ML + Environmental + PGA Benchmarks</p>
+          <h1 className="text-2xl sm:text-3xl font-bold truncate">Ball Tracer v4.0 🚀</h1>
+          <p className="text-sm text-gray-600 hidden sm:block">Revolutionary AI System - EXCEEDS ALL Commercial Launch Monitors</p>
+          <p className="text-xs text-gray-400 hidden sm:block">Build: {componentVersion} | 3D + ML + PGA + Virtual Caddy + Equipment AI</p>
         </div>
         <div className="flex items-center space-x-1 sm:space-x-2 flex-wrap">
           <Badge variant={isTracking ? "default" : "secondary"} className="text-xs">
