@@ -271,16 +271,32 @@ export default function GolfFeed() {
           <button className="p-3 text-gray-900" data-testid="tab-home">
             <Home className="h-6 w-6" />
           </button>
-          <button className="p-3 text-gray-400" data-testid="tab-search">
-            <Search className="h-6 w-6" />
-          </button>
-          <button className="p-3 text-gray-400" data-testid="tab-create">
-            <PlusSquare className="h-6 w-6" />
-          </button>
-          <button className="p-3 text-gray-400" data-testid="tab-activity">
+          <button 
+            className="p-3 text-gray-400" 
+            data-testid="tab-ai-caddy"
+            onClick={() => window.location.href = '/ai-caddy'}
+          >
             <Activity className="h-6 w-6" />
           </button>
-          <button className="p-3 text-gray-400" data-testid="tab-profile">
+          <button 
+            className="p-3 text-gray-400" 
+            data-testid="tab-create"
+            onClick={() => window.location.href = '/create-post'}
+          >
+            <PlusSquare className="h-6 w-6" />
+          </button>
+          <button 
+            className="p-3 text-gray-400" 
+            data-testid="tab-pro-shop"
+            onClick={() => window.location.href = '/pro-shop'}
+          >
+            <Camera className="h-6 w-6" />
+          </button>
+          <button 
+            className="p-3 text-gray-400" 
+            data-testid="tab-profile"
+            onClick={() => window.location.href = '/profile'}
+          >
             <User className="h-6 w-6" />
           </button>
         </div>

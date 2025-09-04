@@ -9,6 +9,12 @@ import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import BallTracerPage from "@/pages/ball-tracer-page";
 import GolfFeed from "@/pages/golf-feed";
+import AICaddyPage from "@/pages/ai-caddy-page";
+import TeeTimes from "@/pages/tee-times";
+import Scorecard from "@/pages/scorecard";
+import CreatePost from "@/pages/create-post";
+import Profile from "@/pages/profile";
+import ProShop from "@/pages/pro-shop";
 import AIGolfRevolution from "@/pages/ai-golf-revolution";
 
 function Router() {
@@ -22,6 +28,12 @@ function Router() {
         <>
           <Route path="/" component={GolfFeed} />
           <Route path="/home" component={Home} />
+          <Route path="/ai-caddy" component={AICaddyPage} />
+          <Route path="/tee-times" component={TeeTimes} />
+          <Route path="/scorecard" component={Scorecard} />
+          <Route path="/create-post" component={CreatePost} />
+          <Route path="/profile" component={Profile} />
+          <Route path="/pro-shop" component={ProShop} />
           <Route path="/ball-tracer" component={BallTracerPage} />
           <Route path="/ai-features" component={AIGolfRevolution} />
         </>
