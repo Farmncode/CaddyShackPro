@@ -15,6 +15,7 @@ export default function HamburgerMenu({ activeTab, onTabChange }: HamburgerMenuP
     { id: "players", icon: "fas fa-user-friends", label: "Players" },
     { id: "caddy", icon: "fas fa-user-tie", label: "Caddies" },
     { id: "scorecard", icon: "fas fa-clipboard-list", label: "Scorecard" },
+    { id: "ball-tracer", icon: "fas fa-video", label: "Ball Tracer" },
     { id: "tee-times", icon: "fas fa-calendar-alt", label: "Tee Times" },
     { id: "shop", icon: "fas fa-shopping-bag", label: "Pro Shop" },
     { id: "settings", icon: "fas fa-cog", label: "Settings" },

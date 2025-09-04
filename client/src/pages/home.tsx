@@ -8,6 +8,7 @@ import DigitalScorecard from "@/components/digital-scorecard";
 import TeeTimeBooking from "@/components/tee-time-booking";
 import ProShop from "@/components/pro-shop";
 import Settings from "@/components/settings";
+import { BallTracer } from "@/components/ball-tracer";
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState("feed");
@@ -28,6 +29,8 @@ export default function Home() {
         return <TeeTimeBooking />;
       case "shop":
         return <ProShop />;
+      case "ball-tracer":
+        return <BallTracer />;
       case "settings":
         return <Settings />;
       default:
