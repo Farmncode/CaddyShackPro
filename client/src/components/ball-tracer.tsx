@@ -23,6 +23,8 @@ interface TrajectoryPoint {
 type CameraPermission = 'granted' | 'denied' | 'prompt' | 'loading';
 
 export function BallTracer() {
+  // Cache buster to force fresh component load
+  const componentVersion = "v2.1-" + Date.now();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -382,8 +384,9 @@ export function BallTracer() {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold">Ball Tracer v2.0</h1>
-          <p className="text-gray-600">Advanced golf ball tracking technology - UPDATED</p>
+          <h1 className="text-3xl font-bold">Ball Tracer v2.1</h1>
+          <p className="text-gray-600">Advanced golf ball tracking technology - CACHE CLEARED</p>
+          <p className="text-xs text-gray-400">Build: {componentVersion}</p>
         </div>
         <div className="flex items-center space-x-2">
           <Badge variant={isTracking ? "default" : "secondary"}>
