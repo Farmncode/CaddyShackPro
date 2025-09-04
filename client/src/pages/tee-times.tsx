@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { ArrowLeft, Calendar, Clock, MapPin, Star, Users, DollarSign } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Calendar, Clock, MapPin, Star, Users, DollarSign, Search, Filter, Plus, UserPlus } from 'lucide-react';
+import { useLocation } from 'wouter';
 
 export default function TeeTimes() {
+  const [, navigate] = useLocation();
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedTime, setSelectedTime] = useState('');
   const [players, setPlayers] = useState(1);
+  const [invitedFriends, setInvitedFriends] = useState<string[]>([]);
 
   const [availableTimes] = useState([
     { time: '7:00 AM', course: 'Pebble Beach Golf Links', price: 595, rating: 4.9, holes: 18, available: true },
@@ -28,7 +31,7 @@ export default function TeeTimes() {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <button 
-              onClick={() => window.location.href = '/'}
+              onClick={() => navigate('/')}
               className="p-2 hover:bg-gray-100 rounded-full"
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
@@ -39,6 +42,18 @@ export default function TeeTimes() {
             🏌️ Book Now
           </div>
         </div>
+      </div>
+
+      {/* Course Search Button */}
+      <div className="px-4 py-3">
+        <button 
+          onClick={() => navigate('/course-search')}
+          className="w-full p-4 bg-gradient-to-r from-green-500 to-blue-600 text-white rounded-xl font-medium flex items-center justify-center space-x-2 hover:from-green-600 hover:to-blue-700"
+          data-testid="button-search-courses"
+        >
+          <Search className="h-5 w-5" />
+          <span>🔍 Find Golf Courses Near Me</span>
+        </button>
       </div>
 
       {/* Booking Controls */}
@@ -78,6 +93,18 @@ export default function TeeTimes() {
               <option value={3}>3 Players</option>
               <option value={4}>4 Players</option>
             </select>
+          </div>
+
+          {/* Invite Friends Button */}
+          <div className="mb-4">
+            <button 
+              onClick={() => navigate('/invite-friends')}
+              className="w-full p-3 bg-green-100 text-green-800 rounded-xl font-medium flex items-center justify-center space-x-2 hover:bg-green-200"
+              data-testid="button-invite-friends"
+            >
+              <UserPlus className="h-5 w-5" />
+              <span>👥 Invite Friends to Play</span>
+            </button>
           </div>
         </div>
       </div>

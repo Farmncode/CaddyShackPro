@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Heart, MessageCircle, Send, MoreHorizontal, Home, Search, PlusSquare, Activity, User, Camera, Play } from 'lucide-react';
+import { Heart, MessageCircle, Send, MoreHorizontal, Home, Search, PlusSquare, Activity, User, Camera, Play, Cloud, Calendar, Settings } from 'lucide-react';
 
 export default function GolfFeed() {
   // Mock social feed data - realistic golf posts
@@ -272,37 +272,42 @@ export default function GolfFeed() {
 
       {/* Bottom Navigation */}
       <div className="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white border-t border-gray-200">
-        <div className="flex justify-around py-2">
-          <button className="p-3 text-gray-900" data-testid="tab-home">
-            <Home className="h-6 w-6" />
+        <div className="flex justify-around py-1">
+          <button className="p-2 text-gray-900 flex flex-col items-center" data-testid="tab-home">
+            <Home className="h-5 w-5" />
+            <span className="text-xs mt-1">Home</span>
           </button>
           <button 
-            className="p-3 text-gray-400" 
+            className="p-2 text-gray-400 flex flex-col items-center" 
             data-testid="tab-ai-caddy"
             onClick={() => window.location.href = '/ai-caddy'}
           >
-            <Activity className="h-6 w-6" />
+            <Activity className="h-5 w-5" />
+            <span className="text-xs mt-1">AI Caddy</span>
           </button>
           <button 
-            className="p-3 text-gray-400" 
-            data-testid="tab-create"
-            onClick={() => window.location.href = '/create-post'}
+            className="p-2 text-gray-400 flex flex-col items-center" 
+            data-testid="tab-weather"
+            onClick={() => window.location.href = '/weather'}
           >
-            <PlusSquare className="h-6 w-6" />
+            <Cloud className="h-5 w-5" />
+            <span className="text-xs mt-1">Weather</span>
           </button>
           <button 
-            className="p-3 text-gray-400" 
-            data-testid="tab-pro-shop"
-            onClick={() => window.location.href = '/pro-shop'}
+            className="p-2 text-gray-400 flex flex-col items-center" 
+            data-testid="tab-tee-times"
+            onClick={() => window.location.href = '/tee-times'}
           >
-            <Camera className="h-6 w-6" />
+            <Calendar className="h-5 w-5" />
+            <span className="text-xs mt-1">Tee Times</span>
           </button>
           <button 
-            className="p-3 text-gray-400" 
-            data-testid="tab-profile"
-            onClick={() => window.location.href = '/profile'}
+            className="p-2 text-gray-400 flex flex-col items-center" 
+            data-testid="tab-settings"
+            onClick={() => window.location.href = '/settings'}
           >
-            <User className="h-6 w-6" />
+            <Settings className="h-5 w-5" />
+            <span className="text-xs mt-1">Settings</span>
           </button>
         </div>
       </div>

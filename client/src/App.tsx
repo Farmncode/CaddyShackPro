@@ -16,6 +16,11 @@ import CreatePost from "@/pages/create-post";
 import Profile from "@/pages/profile";
 import ProShop from "@/pages/pro-shop";
 import AIGolfRevolution from "@/pages/ai-golf-revolution";
+import Weather from "@/pages/weather";
+import Settings from "@/pages/settings";
+import CourseSearch from "@/pages/course-search";
+import InviteFriends from "@/pages/invite-friends";
+import ActiveRound from "@/pages/active-round";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -36,6 +41,11 @@ function Router() {
           <Route path="/pro-shop" component={ProShop} />
           <Route path="/ball-tracer" component={BallTracerPage} />
           <Route path="/ai-features" component={AIGolfRevolution} />
+          <Route path="/weather" component={Weather} />
+          <Route path="/settings" component={Settings} />
+          <Route path="/course-search" component={CourseSearch} />
+          <Route path="/invite-friends" component={InviteFriends} />
+          <Route path="/active-round" component={ActiveRound} />
         </>
       )}
       <Route component={NotFound} />
