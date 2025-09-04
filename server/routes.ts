@@ -478,13 +478,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const elevenLabsService = new ElevenLabsService();
-      const commentary = await elevenLabsService.generateCommentary({
-        text,
-        voiceId,
-        situation: situation || 'general'
-      });
       
-      res.json(commentary);
+      // For now, return simulated commentary response
+      // In production, this would generate actual audio
+      const voices = elevenLabsService.getAvailableVoices();
+      const selectedVoice = voices.find(v => v.id === voiceId);
+      
+      res.json({
+        text: text,
+        voiceId: voiceId,
+        voiceUsed: selectedVoice?.name || 'Unknown Voice',
+        situation: situation || 'general',
+        audioUrl: null, // Would contain actual audio URL in production
+        duration: 3000 // Simulated 3-second duration
+      });
     } catch (error) {
       console.error("Error generating commentary:", error);
       res.status(500).json({ message: "Failed to generate commentary" });

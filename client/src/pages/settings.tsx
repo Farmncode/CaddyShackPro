@@ -206,6 +206,14 @@ export default function Settings() {
           value: settings.language,
           options: ['English', 'Spanish', 'French', 'German', 'Japanese'],
           icon: <User className="h-5 w-5" />
+        },
+        {
+          id: 'commentator',
+          label: 'AI Golf Commentator',
+          description: 'Configure voice commentary and different commentator styles',
+          type: 'navigation' as const,
+          icon: <Mic className="h-5 w-5" />,
+          action: () => navigate('/commentator-settings')
         }
       ]
     },

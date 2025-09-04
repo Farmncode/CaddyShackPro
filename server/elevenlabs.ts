@@ -152,8 +152,15 @@ export class ElevenLabsService {
   }
 
   // Get available commentator voices
-  getAvailableVoices(): ElevenLabsVoice[] {
-    return this.getCommentatorVoices();
+  getAvailableVoices(): any[] {
+    const voices = this.getCommentatorVoices();
+    return voices.map(voice => ({
+      id: voice.voice_id,
+      name: voice.name,
+      description: voice.description,
+      style: voice.category,
+      preview: this.getSampleCommentary(voice.name)
+    }));
   }
 
   // Generate AI caddy advice with professional commentary style

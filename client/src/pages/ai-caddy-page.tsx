@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ArrowLeft, Brain, Target, Wind, Heart, TrendingUp, Zap } from 'lucide-react';
+import { ArrowLeft, Brain, Target, Wind, Heart, TrendingUp, Zap, Mic } from 'lucide-react';
 import AICaddy from '@/components/ai-caddy';
+import { useLocation } from 'wouter';
 
 export default function AICaddyPage() {
   const [activeFeature, setActiveFeature] = useState<string>('overview');
+  const [, navigate] = useLocation();
 
   const features = [
     { id: 'overview', name: 'AI Overview', icon: Brain, description: 'Smart golf insights' },
@@ -67,6 +69,16 @@ export default function AICaddyPage() {
       {/* Quick Actions */}
       <div className="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white border-t border-gray-200">
         <div className="flex justify-around py-3 px-4">
+          <button 
+            onClick={() => navigate('/commentator-settings')}
+            className="flex flex-col items-center space-y-1"
+            data-testid="action-voice-commentary"
+          >
+            <div className="w-12 h-12 bg-red-500 rounded-full flex items-center justify-center">
+              <Mic className="h-6 w-6 text-white" />
+            </div>
+            <span className="text-xs text-gray-600">Voice</span>
+          </button>
           <button 
             className="flex flex-col items-center space-y-1"
             data-testid="action-start-round"

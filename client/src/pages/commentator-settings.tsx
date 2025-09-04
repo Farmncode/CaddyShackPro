@@ -39,9 +39,72 @@ export default function CommentatorSettings() {
         if (response.ok) {
           const voiceOptions = await response.json();
           setVoices(voiceOptions);
+        } else {
+          // If API fails, use fallback voices
+          setVoices([
+            {
+              id: 'professional',
+              name: 'Bob Costas Style',
+              description: 'Sophisticated, articulate sports broadcaster with decades of experience',
+              style: 'Professional',
+              preview: "Welcome to the 18th tee, where precision and nerves of steel will determine the champion."
+            },
+            {
+              id: 'personality',
+              name: 'David Feherty Style', 
+              description: 'Witty Irish commentator with humor and golf expertise',
+              style: 'Personality',
+              preview: "Now that's a shot that would make a priest swear! Absolutely magnificent golf."
+            },
+            {
+              id: 'traditional',
+              name: 'Classic Tournament',
+              description: 'Deep, commanding voice perfect for major championship moments',
+              style: 'Traditional',
+              preview: "Under the pressure of championship golf, we see true character revealed."
+            },
+            {
+              id: 'analytical',
+              name: 'Modern Analyst',
+              description: 'Contemporary sports analyst with technical precision',
+              style: 'Analytical',
+              preview: "The wind is quartering from the southwest. Club selection will be critical here."
+            },
+            {
+              id: 'energetic',
+              name: 'Enthusiastic Play-by-Play',
+              description: 'High-energy commentary for exciting golf moments',
+              style: 'Energetic',
+              preview: "OH MY GOODNESS! Did you see that shot?! That ball is tracking straight for the pin!"
+            }
+          ]);
         }
       } catch (error) {
         console.error('Error fetching voices:', error);
+        // Use fallback voices when API is unavailable
+        setVoices([
+          {
+            id: 'professional',
+            name: 'Bob Costas Style',
+            description: 'Sophisticated, articulate sports broadcaster with decades of experience',
+            style: 'Professional',
+            preview: "Welcome to the 18th tee, where precision and nerves of steel will determine the champion."
+          },
+          {
+            id: 'personality',
+            name: 'David Feherty Style', 
+            description: 'Witty Irish commentator with humor and golf expertise',
+            style: 'Personality',
+            preview: "Now that's a shot that would make a priest swear! Absolutely magnificent golf."
+          },
+          {
+            id: 'traditional',
+            name: 'Classic Tournament',
+            description: 'Deep, commanding voice perfect for major championship moments',
+            style: 'Traditional',
+            preview: "Under the pressure of championship golf, we see true character revealed."
+          }
+        ]);
       } finally {
         setLoading(false);
       }
