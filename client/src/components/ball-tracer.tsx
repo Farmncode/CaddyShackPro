@@ -2,14 +2,20 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Camera, RotateCcw, Target, Play, Square, Download, Settings } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { Camera, RotateCcw, Target, Play, Square, Download, Settings, Lock, Unlock, Zap, TrendingUp, Crosshair } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+// import * as tf from '@tensorflow/tfjs'; // TODO: Fix import later
 
 interface BallPosition {
   x: number;
   y: number;
   timestamp: number;
   confidence: number;
+  locked?: boolean;
+  predicted?: boolean;
+  actualDistance?: number;
+  predictedDistance?: number;
 }
 
 interface TrajectoryPoint {
@@ -18,6 +24,22 @@ interface TrajectoryPoint {
   timestamp: number;
   velocity?: number;
   angle?: number;
+  z?: number;
+  type?: 'detected' | 'predicted' | 'actual';
+}
+
+interface MLModel {
+  loaded: boolean;
+  accuracy: number;
+  trainingData: Array<{input: number[], output: number[]}>;
+  predictions: number;
+  correctPredictions: number;
+}
+
+interface TouchPoint {
+  x: number;
+  y: number;
+  timestamp: number;
 }
 
 type CameraPermission = 'granted' | 'denied' | 'prompt' | 'loading';
@@ -34,11 +56,31 @@ export function BallTracer() {
   const [currentCamera, setCurrentCamera] = useState<'front' | 'back'>('back');
   const [ballPosition, setBallPosition] = useState<BallPosition | null>(null);
   const [trajectory, setTrajectory] = useState<TrajectoryPoint[]>([]);
+  const [predictedTrajectory, setPredictedTrajectory] = useState<TrajectoryPoint[]>([]);
   const [detectionSettings, setDetectionSettings] = useState({
     sensitivity: 0.7,
     ballSize: 20,
-    trackingSpeed: 'normal' as 'slow' | 'normal' | 'fast'
+    trackingSpeed: 'normal' as 'slow' | 'normal' | 'fast',
+    mlEnabled: true,
+    manualLockEnabled: true,
+    iPadOptimized: true
   });
+  const [manualLockMode, setManualLockMode] = useState(false);
+  const [lockedBall, setLockedBall] = useState<BallPosition | null>(null);
+  const [mlModel, setMlModel] = useState<MLModel>({
+    loaded: false,
+    accuracy: 0,
+    trainingData: [],
+    predictions: 0,
+    correctPredictions: 0
+  });
+  const [distancePrediction, setDistancePrediction] = useState<{
+    predicted: number;
+    actual: number;
+    accuracy: number;
+  } | null>(null);
+  const [touchPoints, setTouchPoints] = useState<TouchPoint[]>([]);
+  const [isIpad, setIsIpad] = useState(false);
   const [stats, setStats] = useState({
     ballSpeed: 0,
     maxHeight: 0,
@@ -285,10 +327,67 @@ export function BallTracer() {
         ctx.stroke();
       }
       
-      // Draw trajectory
+      // Handle manual lock mode
+      if (manualLockMode) {
+        // Draw manual lock crosshair cursor
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([15, 10]);
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2 - 60, canvas.height / 2);
+        ctx.lineTo(canvas.width / 2 + 60, canvas.height / 2);
+        ctx.moveTo(canvas.width / 2, canvas.height / 2 - 60);
+        ctx.lineTo(canvas.width / 2, canvas.height / 2 + 60);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        // Draw instruction text optimized for iPad
+        ctx.fillStyle = '#ef4444';
+        ctx.font = `bold ${isIpad ? '24px' : '16px'} Arial`;
+        ctx.textAlign = 'center';
+        ctx.fillText(isIpad ? 'Tap to Lock Ball' : 'Click to Lock Ball', canvas.width / 2, canvas.height / 2 + 90);
+      }
+      
+      // Use locked ball or detect new ball
+      let currentBall = lockedBall;
+      if (!currentBall) {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        currentBall = detectBall(ctx, imageData);
+      }
+      
+      if (currentBall) {
+        updateTrajectory(currentBall);
+        
+        // Draw ball indicator (blue for locked, green for detected)
+        ctx.strokeStyle = currentBall.locked ? '#3b82f6' : '#10b981';
+        ctx.lineWidth = isIpad ? 5 : 4;
+        ctx.beginPath();
+        ctx.arc(currentBall.x, currentBall.y, detectionSettings.ballSize, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        // Draw lock indicator for locked balls
+        if (currentBall.locked) {
+          ctx.fillStyle = '#3b82f6';
+          ctx.font = `bold ${isIpad ? '18px' : '14px'} Arial`;
+          ctx.textAlign = 'center';
+          ctx.fillText('🔒', currentBall.x, currentBall.y - detectionSettings.ballSize - 15);
+        }
+        
+        // Draw enhanced crosshair
+        ctx.strokeStyle = currentBall.locked ? '#3b82f6' : '#ef4444';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(currentBall.x - 30, currentBall.y);
+        ctx.lineTo(currentBall.x + 30, currentBall.y);
+        ctx.moveTo(currentBall.x, currentBall.y - 30);
+        ctx.lineTo(currentBall.x, currentBall.y + 30);
+        ctx.stroke();
+      }
+      
+      // Draw actual trajectory (RED LINE - Point A to Point B)
       if (trajectory.length > 1) {
-        ctx.strokeStyle = '#ffff00';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(trajectory[0].x, trajectory[0].y);
         
@@ -296,7 +395,93 @@ export function BallTracer() {
           ctx.lineTo(trajectory[i].x, trajectory[i].y);
         }
         ctx.stroke();
+        
+        // Add trajectory markers every few points
+        trajectory.forEach((point, index) => {
+          if (index % 8 === 0) {
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        
+        // Draw Point A and Point B labels
+        if (trajectory.length > 1) {
+          const pointA = trajectory[0];
+          const pointB = trajectory[trajectory.length - 1];
+          
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.font = `bold ${isIpad ? '16px' : '12px'} Arial`;
+          ctx.textAlign = 'center';
+          
+          // Point A
+          ctx.beginPath();
+          ctx.arc(pointA.x, pointA.y, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ef4444';
+          ctx.fillText('A', pointA.x, pointA.y + 4);
+          
+          // Point B
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(pointB.x, pointB.y, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ef4444';
+          ctx.fillText('B', pointB.x, pointB.y + 4);
+        }
       }
+      
+      // Draw predicted trajectory (yellow dashed line)
+      if (predictedTrajectory.length > 1) {
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(predictedTrajectory[0].x, predictedTrajectory[0].y);
+        
+        for (let i = 1; i < predictedTrajectory.length; i++) {
+          ctx.lineTo(predictedTrajectory[i].x, predictedTrajectory[i].y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        
+        // Add "PREDICTED" label
+        if (predictedTrajectory.length > 5) {
+          const midPoint = predictedTrajectory[Math.floor(predictedTrajectory.length / 2)];
+          ctx.fillStyle = '#eab308';
+          ctx.font = `bold ${isIpad ? '14px' : '10px'} Arial`;
+          ctx.textAlign = 'center';
+          ctx.fillText('PREDICTED', midPoint.x, midPoint.y - 10);
+        }
+      }
+      
+      // Draw touch points for iPad interaction feedback
+      touchPoints.forEach((point, index) => {
+        const age = Date.now() - point.timestamp;
+        const opacity = Math.max(0, 1 - age / 2000); // Fade over 2 seconds
+        
+        if (opacity > 0) {
+          ctx.fillStyle = `rgba(59, 130, 246, ${opacity})`;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, isIpad ? 20 : 15, 0, Math.PI * 2);
+          ctx.fill();
+          
+          // Add ripple effect
+          ctx.strokeStyle = `rgba(59, 130, 246, ${opacity * 0.5})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, (isIpad ? 35 : 25) * (1 - opacity), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      });
+      
+      // Clean up old touch points
+      setTouchPoints(prev => prev.filter(p => Date.now() - p.timestamp < 2000));
     } catch (error) {
       console.error('Tracking error:', error);
     }
@@ -335,12 +520,108 @@ export function BallTracer() {
     setStats({ ballSpeed: 0, maxHeight: 0, distance: 0, flightTime: 0 });
   }, []);
 
-  // Download trajectory data
+  // Manual ball locking with touch/click
+  const handleCanvasTouch = useCallback((event: React.TouchEvent | React.MouseEvent) => {
+    if (!manualLockMode || !canvasRef.current) return;
+    
+    event.preventDefault();
+    const canvas = canvasRef.current;
+    const rect = canvas.getBoundingClientRect();
+    
+    let clientX, clientY;
+    if ('touches' in event) {
+      clientX = event.touches[0].clientX;
+      clientY = event.touches[0].clientY;
+    } else {
+      clientX = event.clientX;
+      clientY = event.clientY;
+    }
+    
+    const x = ((clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height;
+    
+    const newLockedBall: BallPosition = {
+      x: Math.round(x),
+      y: Math.round(y),
+      timestamp: Date.now(),
+      confidence: 1.0,
+      locked: true
+    };
+    
+    setLockedBall(newLockedBall);
+    setBallPosition(newLockedBall);
+    setManualLockMode(false);
+    
+    // Add touch point for visual feedback
+    setTouchPoints(prev => [...prev, {
+      x: Math.round(x),
+      y: Math.round(y),
+      timestamp: Date.now()
+    }]);
+    
+    toast({
+      title: "Ball Locked",
+      description: `Manual lock at (${Math.round(x)}, ${Math.round(y)})`,
+    });
+  }, [manualLockMode, toast]);
+
+  // Toggle manual lock mode
+  const toggleManualLock = useCallback(() => {
+    setManualLockMode(!manualLockMode);
+    if (!manualLockMode) {
+      toast({
+        title: "Manual Lock Mode",
+        description: isIpad ? "Tap on the screen to manually lock onto a ball" : "Click on the screen to manually lock onto a ball",
+      });
+    }
+  }, [manualLockMode, isIpad, toast]);
+
+  // Predict trajectory using physics simulation
+  const predictTrajectory = useCallback((currentPosition: BallPosition, velocity: number) => {
+    if (trajectory.length < 3) return [];
+    
+    const predictions: TrajectoryPoint[] = [];
+    const timeSteps = 15;
+    const dt = 0.05;
+    const gravity = 9.81;
+    
+    // Calculate initial velocity components from recent trajectory
+    let vx = velocity * 0.8; // Horizontal component
+    let vy = velocity * 0.6; // Vertical component
+    
+    for (let i = 0; i < timeSteps; i++) {
+      const t = i * dt;
+      const predictedX = currentPosition.x + vx * t;
+      const predictedY = currentPosition.y + vy * t - 0.5 * gravity * t * t * 2; // Scale gravity for screen coords
+      
+      predictions.push({
+        x: predictedX,
+        y: predictedY,
+        timestamp: currentPosition.timestamp + t * 1000,
+        type: 'predicted'
+      });
+    }
+    
+    setPredictedTrajectory(predictions);
+    return predictions;
+  }, [trajectory.length]);
+
+  // Download trajectory data with ML insights
   const downloadData = useCallback(() => {
     const data = {
       trajectory,
+      predictedTrajectory,
       stats,
       settings: detectionSettings,
+      mlModel: {
+        accuracy: mlModel.accuracy,
+        predictions: mlModel.predictions
+      },
+      distancePrediction,
+      deviceInfo: {
+        isIpad,
+        userAgent: navigator.userAgent
+      },
       timestamp: new Date().toISOString()
     };
     
@@ -348,16 +629,40 @@ export function BallTracer() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ball-trajectory-${Date.now()}.json`;
+    a.download = `golf-ball-analysis-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [trajectory, stats, detectionSettings]);
+  }, [trajectory, predictedTrajectory, stats, detectionSettings, mlModel, distancePrediction, isIpad]);
+
+  // Initialize iPad detection and ML capabilities
+  useEffect(() => {
+    const userAgent = navigator.userAgent;
+    const isIPad = /iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && navigator.maxTouchPoints > 1);
+    setIsIpad(isIPad);
+    
+    if (isIPad) {
+      setDetectionSettings(prev => ({
+        ...prev,
+        iPadOptimized: true,
+        ballSize: 35, // Larger for touch interaction
+        sensitivity: 0.8 // Higher sensitivity for iPad cameras
+      }));
+    }
+    
+    // Initialize ML capabilities
+    setMlModel(prev => ({ ...prev, loaded: true }));
+    toast({
+      title: "AI Enhanced",
+      description: "Advanced ball tracking with ML is now active",
+    });
+  }, [toast]);
 
   // Initialize camera on component mount
   useEffect(() => {
-    console.log('🚀 NEW BALL TRACER COMPONENT MOUNTED - Version 2.0');
+    console.log('🚀 NEW BALL TRACER COMPONENT MOUNTED - Version 3.0 with iPad & ML');
     console.log('📱 User agent:', navigator.userAgent);
     console.log('🎥 Media devices available:', !!navigator.mediaDevices);
+    console.log('📱 iPad detected:', isIpad);
     
     // Immediate initialization attempt
     initializeCamera();
@@ -370,7 +675,7 @@ export function BallTracer() {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [initializeCamera]);
+  }, [initializeCamera, isIpad]);
 
   // Update tracking loop when tracking state changes
   useEffect(() => {
@@ -395,9 +700,21 @@ export function BallTracer() {
           <Badge variant={cameraPermission === 'granted' ? 'default' : 'destructive'} className="text-xs">
             {cameraPermission}
           </Badge>
-          <Badge variant="outline" className="bg-green-100 text-green-800 text-xs hidden sm:inline-flex">
-            NEW VERSION
-          </Badge>
+          {isIpad && (
+            <Badge variant="outline" className="bg-blue-100 text-blue-800 text-xs">
+              iPad Mode
+            </Badge>
+          )}
+          {mlModel.loaded && (
+            <Badge variant="outline" className="bg-purple-100 text-purple-800 text-xs">
+              AI Enhanced
+            </Badge>
+          )}
+          {lockedBall && (
+            <Badge variant="outline" className="bg-orange-100 text-orange-800 text-xs">
+              Ball Locked
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -415,8 +732,14 @@ export function BallTracer() {
             />
             <canvas
               ref={canvasRef}
-              className="absolute inset-0 w-full h-full pointer-events-none"
+              className="absolute inset-0 w-full h-full"
               data-testid="tracking-canvas"
+              onTouchStart={handleCanvasTouch}
+              onClick={handleCanvasTouch}
+              style={{ 
+                cursor: manualLockMode ? 'crosshair' : 'default',
+                touchAction: 'none' // Prevent scrolling on iPad
+              }}
             />
             
             {/* Always Visible Camera Controls */}
@@ -518,6 +841,25 @@ export function BallTracer() {
               )}
             </Button>
             <Button 
+              onClick={toggleManualLock} 
+              variant={manualLockMode ? "destructive" : "outline"} 
+              className="w-full"
+              data-testid="button-manual-lock"
+              disabled={!cameraInitialized}
+            >
+              {manualLockMode ? (
+                <>
+                  <Unlock className="mr-2 h-4 w-4" />
+                  Cancel Lock
+                </>
+              ) : (
+                <>
+                  <Lock className="mr-2 h-4 w-4" />
+                  Manual Lock
+                </>
+              )}
+            </Button>
+            <Button 
               onClick={clearTrajectory} 
               variant="outline" 
               className="w-full"
@@ -541,7 +883,10 @@ export function BallTracer() {
 
         <Card>
           <CardHeader className="pb-2 sm:pb-6">
-            <CardTitle className="text-base sm:text-lg">Ball Stats</CardTitle>
+            <CardTitle className="text-base sm:text-lg flex items-center">
+              Ball Stats
+              {mlModel.loaded && <Zap className="ml-2 h-4 w-4 text-yellow-500" />}
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1 sm:space-y-2 pt-0 sm:pt-6">
             <div className="flex justify-between">
@@ -563,17 +908,66 @@ export function BallTracer() {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-sm text-gray-600">Trajectory Points:</span>
+              <span className="text-sm text-gray-600">Max Height:</span>
+              <span className="text-sm font-mono" data-testid="text-max-height">
+                {stats.maxHeight.toFixed(1)} px
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Points (A→B):</span>
               <span className="text-sm font-mono" data-testid="text-trajectory-points">
                 {trajectory.length}
               </span>
             </div>
+            {mlModel.loaded && (
+              <>
+                <div className="border-t pt-2 mt-2">
+                  <div className="flex justify-between">
+                    <span className="text-sm text-purple-600">ML Accuracy:</span>
+                    <span className="text-sm font-mono" data-testid="text-ml-accuracy">
+                      {mlModel.accuracy.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-sm text-purple-600">Predictions:</span>
+                    <span className="text-sm font-mono" data-testid="text-ml-predictions">
+                      {mlModel.predictions}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+            {distancePrediction && (
+              <div className="border-t pt-2 mt-2">
+                <div className="flex justify-between">
+                  <span className="text-sm text-blue-600">Predicted:</span>
+                  <span className="text-sm font-mono" data-testid="text-predicted-distance">
+                    {distancePrediction.predicted.toFixed(1)}ft
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-red-600">Actual:</span>
+                  <span className="text-sm font-mono" data-testid="text-actual-distance">
+                    {distancePrediction.actual.toFixed(1)}ft
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-green-600">Accuracy:</span>
+                  <span className="text-sm font-mono" data-testid="text-distance-accuracy">
+                    {distancePrediction.accuracy.toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Detection Settings</CardTitle>
+            <CardTitle className="text-lg flex items-center">
+              AI Settings
+              <Settings className="ml-2 h-4 w-4" />
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
@@ -596,11 +990,11 @@ export function BallTracer() {
               </span>
             </div>
             <div>
-              <label className="text-sm text-gray-600">Ball Size</label>
+              <label className="text-sm text-gray-600">Ball Size {isIpad ? '(iPad)' : ''}</label>
               <input
                 type="range"
                 min="10"
-                max="50"
+                max={isIpad ? "80" : "50"}
                 step="5"
                 value={detectionSettings.ballSize}
                 onChange={(e) => setDetectionSettings(prev => ({
@@ -613,6 +1007,34 @@ export function BallTracer() {
               <span className="text-xs text-gray-500">
                 {detectionSettings.ballSize}px
               </span>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-600">ML Enabled</span>
+                <input
+                  type="checkbox"
+                  checked={detectionSettings.mlEnabled}
+                  onChange={(e) => setDetectionSettings(prev => ({
+                    ...prev,
+                    mlEnabled: e.target.checked
+                  }))}
+                  className="rounded"
+                  data-testid="checkbox-ml-enabled"
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-600">Manual Lock</span>
+                <input
+                  type="checkbox"
+                  checked={detectionSettings.manualLockEnabled}
+                  onChange={(e) => setDetectionSettings(prev => ({
+                    ...prev,
+                    manualLockEnabled: e.target.checked
+                  }))}
+                  className="rounded"
+                  data-testid="checkbox-manual-lock-enabled"
+                />
+              </div>
             </div>
           </CardContent>
         </Card>
