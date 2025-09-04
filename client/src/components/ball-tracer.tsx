@@ -43,7 +43,7 @@ export function BallTracer() {
     distance: 0,
     flightTime: 0
   });
-  const [cameraPermission, setCameraPermission] = useState<'granted' | 'denied' | 'prompt'>('prompt');
+  const [cameraPermission, setCameraPermission] = useState<'granted' | 'denied' | 'prompt' | 'loading'>('prompt');
   const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
   
   const { toast } = useToast();
@@ -51,49 +51,108 @@ export function BallTracer() {
   // Initialize camera access and get available devices
   const initializeCamera = useCallback(async () => {
     try {
-      // Request camera permissions
-      const stream = await navigator.mediaDevices.getUserMedia({ 
+      console.log('Initializing camera...', { currentCamera });
+      setCameraPermission('loading');
+      
+      // Check if mediaDevices is available
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('Camera API not supported in this browser');
+      }
+      
+      // Request camera permissions with fallback constraints
+      let constraints = {
         video: { 
           facingMode: currentCamera === 'front' ? 'user' : 'environment',
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          frameRate: { ideal: 60 }
+          width: { ideal: 1920, min: 640 },
+          height: { ideal: 1080, min: 480 },
+          frameRate: { ideal: 60, min: 15 }
         },
         audio: false 
-      });
+      };
       
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (facingModeError) {
+        console.warn('Facing mode constraint failed, trying basic video:', facingModeError);
+        // Fallback to basic video constraints
+        constraints = { 
+          video: { 
+            width: { ideal: 1920, min: 640 },
+            height: { ideal: 1080, min: 480 },
+            frameRate: { ideal: 60, min: 15 }
+          }, 
+          audio: false 
+        };
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      }
+      
+      console.log('Camera stream obtained:', stream.getVideoTracks()[0]?.getSettings());
       setCameraPermission('granted');
       
       // Get available cameras
       const devices = await navigator.mediaDevices.enumerateDevices();
       const videoDevices = devices.filter(device => device.kind === 'videoinput');
       setAvailableCameras(videoDevices);
+      console.log('Available cameras:', videoDevices.length);
       
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         streamRef.current = stream;
         
+        // Add error handler for video element
+        videoRef.current.onerror = (e) => {
+          console.error('Video element error:', e);
+        };
+        
         videoRef.current.onloadedmetadata = () => {
+          console.log('Video metadata loaded:', {
+            width: videoRef.current?.videoWidth,
+            height: videoRef.current?.videoHeight
+          });
+          
           if (canvasRef.current && videoRef.current) {
             canvasRef.current.width = videoRef.current.videoWidth;
             canvasRef.current.height = videoRef.current.videoHeight;
           }
         };
+        
+        // Force play if needed
+        try {
+          await videoRef.current.play();
+          console.log('Video playing successfully');
+        } catch (playError) {
+          console.warn('Video autoplay failed, user interaction may be required:', playError);
+        }
       }
       
       toast({
         title: "Camera Initialized",
-        description: `${currentCamera === 'front' ? 'Front' : 'Back'} camera is ready for ball tracking`,
+        description: `Camera is ready for ball tracking (${videoDevices.length} cameras available)`,
       });
       
     } catch (error) {
+      console.error('Camera initialization failed:', error);
       setCameraPermission('denied');
+      
+      let errorMessage = "Please enable camera permissions to use ball tracking";
+      if (error instanceof Error) {
+        if (error.name === 'NotFoundError') {
+          errorMessage = "No camera found on this device";
+        } else if (error.name === 'NotAllowedError') {
+          errorMessage = "Camera access was denied. Please allow camera permissions and try again";
+        } else if (error.name === 'NotSupportedError') {
+          errorMessage = "Camera is not supported in this browser or context";
+        } else if (error.message.includes('not supported')) {
+          errorMessage = error.message;
+        }
+      }
+      
       toast({
-        title: "Camera Access Denied",
-        description: "Please enable camera permissions to use ball tracking",
+        title: "Camera Access Failed",
+        description: errorMessage,
         variant: "destructive",
       });
-      console.error('Camera initialization failed:', error);
     }
   }, [currentCamera, toast]);
 
@@ -318,7 +377,7 @@ export function BallTracer() {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, []);
+  }, [initializeCamera]);
 
   // Update tracking loop when tracking state changes
   useEffect(() => {
@@ -327,18 +386,35 @@ export function BallTracer() {
     }
   }, [isTracking, trackBall]);
 
+  if (cameraPermission === 'loading') {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-4">
+        <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mb-4"></div>
+        <h2 className="text-2xl font-bold mb-2">Initializing Camera...</h2>
+        <p className="text-gray-600 text-center">
+          Please allow camera access when prompted by your browser.
+        </p>
+      </div>
+    );
+  }
+
   if (cameraPermission === 'denied') {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4">
         <Camera className="h-16 w-16 text-gray-400 mb-4" />
         <h2 className="text-2xl font-bold mb-2">Camera Access Required</h2>
         <p className="text-gray-600 text-center mb-4">
-          Please enable camera permissions to use the ball tracer feature.
+          The ball tracer needs camera access to work. Please enable camera permissions and try again.
         </p>
-        <Button onClick={initializeCamera}>
-          <Camera className="mr-2 h-4 w-4" />
-          Try Again
-        </Button>
+        <div className="space-y-2">
+          <Button onClick={initializeCamera} className="w-full">
+            <Camera className="mr-2 h-4 w-4" />
+            Try Again
+          </Button>
+          <p className="text-xs text-gray-500 text-center">
+            Check your browser settings if the camera permission dialog doesn't appear.
+          </p>
+        </div>
       </div>
     );
   }
@@ -549,8 +625,8 @@ export function BallTracer() {
             </div>
             <div className="text-sm">
               <span className="text-gray-600">Permission:</span><br />
-              <Badge variant={cameraPermission === 'granted' ? 'default' : 'destructive'}>
-                {cameraPermission}
+              <Badge variant={cameraPermission === 'granted' ? 'default' : (cameraPermission === 'loading' ? 'secondary' : 'destructive')}>
+                {cameraPermission === 'loading' ? 'Initializing...' : cameraPermission}
               </Badge>
             </div>
           </CardContent>
