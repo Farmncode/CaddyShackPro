@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowLeft, User, Bell, Shield, Palette, Volume2, Bluetooth, Wifi, Camera, Mic, MapPin, Battery, HelpCircle, LogOut, ChevronRight, Toggle } from 'lucide-react';
+import { ArrowLeft, User, Bell, Shield, Palette, Volume2, Bluetooth, Wifi, Camera, Mic, MapPin, Battery, HelpCircle, LogOut, ChevronRight, Toggle, Moon, Sun } from 'lucide-react';
 import { useLocation } from 'wouter';
+import { useTheme } from '@/hooks/useTheme';
 
 interface SettingItem {
   id: string;
@@ -15,6 +16,7 @@ interface SettingItem {
 
 export default function Settings() {
   const [, navigate] = useLocation();
+  const { theme, toggleTheme } = useTheme();
   const [settings, setSettings] = useState<Record<string, boolean | string>>({
     notifications: true,
     voiceCommentary: true,
@@ -26,7 +28,7 @@ export default function Settings() {
     microphoneAccess: true,
     batteryOptimization: true,
     autoBackup: true,
-    darkMode: false,
+    darkMode: theme === 'dark',
     units: 'imperial',
     language: 'english',
     commentaryStyle: 'professional',
@@ -189,8 +191,12 @@ export default function Settings() {
           label: 'Dark Mode',
           description: 'Use dark theme for better visibility',
           type: 'toggle' as const,
-          value: settings.darkMode,
-          icon: <Palette className="h-5 w-5" />
+          value: theme === 'dark',
+          icon: theme === 'dark' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />,
+          action: () => {
+            toggleTheme();
+            updateSetting('darkMode', theme !== 'dark');
+          }
         },
         {
           id: 'language',

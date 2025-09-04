@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { ThemeProvider } from "@/hooks/useTheme";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
@@ -24,6 +25,8 @@ import ActiveRound from "@/pages/active-round";
 import CaddyMarketplace from "@/pages/caddy-marketplace";
 import MusicSettings from "@/pages/music-settings";
 import CommentatorSettings from "@/pages/commentator-settings";
+import BecomeCaddy from "@/pages/become-caddy";
+import WhosPlaying from "@/pages/whos-playing";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -52,6 +55,8 @@ function Router() {
           <Route path="/caddy-marketplace" component={CaddyMarketplace} />
           <Route path="/music-settings" component={MusicSettings} />
           <Route path="/commentator-settings" component={CommentatorSettings} />
+          <Route path="/become-caddy" component={BecomeCaddy} />
+          <Route path="/whos-playing" component={WhosPlaying} />
         </>
       )}
       <Route component={NotFound} />
@@ -62,10 +67,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <ThemeProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Router />
+        </TooltipProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

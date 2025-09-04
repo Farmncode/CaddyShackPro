@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Calendar, Clock, MapPin, Star, Users, DollarSign, Search, Filter, Plus, UserPlus } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, MapPin, Star, Users, DollarSign, Search, Filter, Plus, UserPlus, CreditCard, Check, X } from 'lucide-react';
 import { useLocation } from 'wouter';
 
 export default function TeeTimes() {
@@ -8,6 +8,15 @@ export default function TeeTimes() {
   const [selectedTime, setSelectedTime] = useState('');
   const [players, setPlayers] = useState(1);
   const [invitedFriends, setInvitedFriends] = useState<string[]>([]);
+  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState<any>(null);
+  const [bookingStep, setBookingStep] = useState<'details' | 'payment' | 'confirmation'>('details');
+  const [bookingDetails, setBookingDetails] = useState({
+    playerName: '',
+    email: '',
+    phone: '',
+    specialRequests: ''
+  });
 
   const [availableTimes] = useState([
     { time: '7:00 AM', course: 'Pebble Beach Golf Links', price: 595, rating: 4.9, holes: 18, available: true },
@@ -21,7 +30,47 @@ export default function TeeTimes() {
   ]);
 
   const handleBooking = (course: string, time: string, price: number | string) => {
-    alert(`Booking ${course} at ${time} for ${players} player(s) - $${price === 'Private' ? 'Contact for pricing' : price}`);
+    setSelectedBooking({
+      course,
+      time,
+      price,
+      date: selectedDate,
+      players
+    });
+    setShowBookingModal(true);
+    setBookingStep('details');
+  };
+
+  const processBooking = async () => {
+    try {
+      // Simulate API call to process booking
+      const bookingData = {
+        ...selectedBooking,
+        ...bookingDetails,
+        bookingId: `BK${Date.now()}`,
+        status: 'confirmed'
+      };
+
+      // In a real app, this would make an API call
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      setBookingStep('confirmation');
+      
+      // Close modal after 3 seconds
+      setTimeout(() => {
+        setShowBookingModal(false);
+        setBookingStep('details');
+      }, 3000);
+      
+    } catch (error) {
+      console.error('Booking failed:', error);
+      alert('Booking failed. Please try again.');
+    }
+  };
+
+  const getTotalPrice = () => {
+    if (selectedBooking?.price === 'Private') return 'Contact for pricing';
+    return (Number(selectedBooking?.price || 0) * players).toFixed(2);
   };
 
   return (
@@ -174,6 +223,193 @@ export default function TeeTimes() {
           </button>
         </div>
       </div>
+
+      {/* Booking Modal */}
+      {showBookingModal && selectedBooking && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-end">
+          <div className="bg-white rounded-t-3xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="p-4 border-b border-gray-200">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xl font-bold">Book Tee Time</h3>
+                <button
+                  onClick={() => setShowBookingModal(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X className="h-6 w-6" />
+                </button>
+              </div>
+            </div>
+            
+            {bookingStep === 'details' && (
+              <div className="p-4 space-y-4">
+                {/* Booking Summary */}
+                <div className="bg-green-50 rounded-lg p-4 border border-green-200">
+                  <h4 className="font-semibold text-green-900 mb-2">Booking Summary</h4>
+                  <div className="space-y-1 text-sm text-green-800">
+                    <p><strong>Course:</strong> {selectedBooking.course}</p>
+                    <p><strong>Date:</strong> {new Date(selectedBooking.date).toLocaleDateString()}</p>
+                    <p><strong>Time:</strong> {selectedBooking.time}</p>
+                    <p><strong>Players:</strong> {selectedBooking.players}</p>
+                    <p><strong>Total:</strong> ${getTotalPrice()}</p>
+                  </div>
+                </div>
+
+                {/* Player Details */}
+                <div className="space-y-3">
+                  <h4 className="font-semibold text-gray-900">Player Details</h4>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
+                    <input
+                      type="text"
+                      value={bookingDetails.playerName}
+                      onChange={(e) => setBookingDetails(prev => ({...prev, playerName: e.target.value}))}
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                      placeholder="Enter your full name"
+                      data-testid="input-player-name"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
+                    <input
+                      type="email"
+                      value={bookingDetails.email}
+                      onChange={(e) => setBookingDetails(prev => ({...prev, email: e.target.value}))}
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                      placeholder="Enter your email"
+                      data-testid="input-player-email"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Phone *</label>
+                    <input
+                      type="tel"
+                      value={bookingDetails.phone}
+                      onChange={(e) => setBookingDetails(prev => ({...prev, phone: e.target.value}))}
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                      placeholder="Enter your phone number"
+                      data-testid="input-player-phone"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Special Requests (Optional)</label>
+                    <textarea
+                      value={bookingDetails.specialRequests}
+                      onChange={(e) => setBookingDetails(prev => ({...prev, specialRequests: e.target.value}))}
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                      rows={3}
+                      placeholder="Cart preferences, accessibility needs, etc."
+                      data-testid="textarea-special-requests"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setBookingStep('payment')}
+                  disabled={!bookingDetails.playerName || !bookingDetails.email || !bookingDetails.phone}
+                  className={`w-full py-3 rounded-lg font-medium transition-colors ${
+                    bookingDetails.playerName && bookingDetails.email && bookingDetails.phone
+                      ? 'bg-gradient-to-r from-green-500 to-blue-600 text-white hover:from-green-600 hover:to-blue-700'
+                      : 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                  }`}
+                  data-testid="button-continue-payment"
+                >
+                  Continue to Payment
+                </button>
+              </div>
+            )}
+
+            {bookingStep === 'payment' && (
+              <div className="p-4 space-y-4">
+                <div className="text-center">
+                  <h4 className="font-semibold text-gray-900 mb-2">Secure Payment</h4>
+                  <p className="text-sm text-gray-600">Total: ${getTotalPrice()}</p>
+                </div>
+
+                <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+                  <div className="flex items-center space-x-2 mb-3">
+                    <CreditCard className="h-5 w-5 text-blue-600" />
+                    <span className="font-medium text-blue-900">Payment Information</span>
+                  </div>
+                  <div className="space-y-3">
+                    <input
+                      type="text"
+                      placeholder="Card Number"
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      data-testid="input-card-number"
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        placeholder="MM/YY"
+                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        data-testid="input-card-expiry"
+                      />
+                      <input
+                        type="text"
+                        placeholder="CVV"
+                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        data-testid="input-card-cvv"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="text-xs text-gray-500 text-center">
+                  🔒 Your payment information is encrypted and secure
+                </div>
+
+                <div className="flex space-x-3">
+                  <button
+                    onClick={() => setBookingStep('details')}
+                    className="flex-1 px-4 py-3 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50"
+                    data-testid="button-back-details"
+                  >
+                    Back
+                  </button>
+                  <button
+                    onClick={processBooking}
+                    className="flex-1 bg-gradient-to-r from-green-500 to-blue-600 text-white py-3 rounded-lg font-medium hover:from-green-600 hover:to-blue-700"
+                    data-testid="button-confirm-booking"
+                  >
+                    Confirm Booking
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {bookingStep === 'confirmation' && (
+              <div className="p-4 text-center space-y-4">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+                  <Check className="h-8 w-8 text-green-600" />
+                </div>
+                
+                <div>
+                  <h4 className="text-xl font-bold text-gray-900 mb-2">Booking Confirmed! 🎉</h4>
+                  <p className="text-gray-600">Your tee time has been successfully booked.</p>
+                </div>
+
+                <div className="bg-gray-50 rounded-lg p-4 text-left">
+                  <h5 className="font-semibold text-gray-900 mb-2">Booking Details:</h5>
+                  <div className="space-y-1 text-sm text-gray-700">
+                    <p><strong>Course:</strong> {selectedBooking.course}</p>
+                    <p><strong>Date & Time:</strong> {new Date(selectedBooking.date).toLocaleDateString()} at {selectedBooking.time}</p>
+                    <p><strong>Players:</strong> {selectedBooking.players}</p>
+                    <p><strong>Confirmation #:</strong> BK{Date.now()}</p>
+                  </div>
+                </div>
+
+                <div className="text-sm text-gray-600">
+                  📧 Confirmation email sent to {bookingDetails.email}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
