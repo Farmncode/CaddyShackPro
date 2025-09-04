@@ -10,7 +10,6 @@ import {
   decimal,
   boolean,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -287,6 +286,11 @@ export const insertTeeTimeBookingSchema = createInsertSchema(teeTimeBookings).om
   createdAt: true,
 });
 
+export const insertScorecardSchema = createInsertSchema(scorecards).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -304,3 +308,6 @@ export type UserFollow = typeof userFollows.$inferSelect;
 export type GolfCourse = typeof golfCourses.$inferSelect;
 export type TeeTimeBooking = typeof teeTimeBookings.$inferSelect;
 export type InsertTeeTimeBooking = z.infer<typeof insertTeeTimeBookingSchema>;
+export type Scorecard = typeof scorecards.$inferSelect;
+export type InsertScorecard = z.infer<typeof insertScorecardSchema>;
+export type Product = typeof products.$inferSelect;
