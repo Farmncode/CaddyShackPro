@@ -129,13 +129,13 @@ export function BallTracer() {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
       
-      // Optimized camera constraints for professional tracking
+      // Optimized for minimal lag and both orientations
       let constraints = {
         video: { 
           facingMode: currentCamera === 'front' ? 'user' : 'environment',
-          width: { ideal: 1920, min: 1280 },
-          height: { ideal: 1080, min: 720 },
-          frameRate: { ideal: 60, min: 30 } // Higher frame rate for smoother tracking
+          width: { ideal: 854, min: 640 },      // Much lower resolution to eliminate lag
+          height: { ideal: 480, min: 360 },    // Supports both portrait/landscape
+          frameRate: { ideal: 30, min: 20 }    // 30fps for smooth performance
         },
         audio: false 
       };
@@ -148,9 +148,9 @@ export function BallTracer() {
         // Fallback to basic video constraints without facingMode
         stream = await navigator.mediaDevices.getUserMedia({ 
           video: { 
-            width: { ideal: 1920, min: 1280 },
-            height: { ideal: 1080, min: 720 },
-            frameRate: { ideal: 60, min: 30 }
+            width: { ideal: 854, min: 640 },     // Lower resolution fallback
+            height: { ideal: 480, min: 360 },
+            frameRate: { ideal: 30, min: 20 }    // 30fps fallback
           }, 
           audio: false 
         });
@@ -421,8 +421,8 @@ export function BallTracer() {
     
     if (!ctx) return;
     
-    // Frame rate optimization (60fps max)
-    if (currentTime - lastFrameTime < 16.67) {
+    // Frame rate optimization (30fps max for minimal lag)
+    if (currentTime - lastFrameTime < 33.33) {
       animationRef.current = requestAnimationFrame(trackBall);
       return;
     }
@@ -466,65 +466,58 @@ export function BallTracer() {
       if (currentBall) {
         updateTrajectory(currentBall);
         
-        // Professional ball indicator
-        const indicatorColor = currentBall.locked ? '#3b82f6' : '#10b981';
-        ctx.strokeStyle = indicatorColor;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(currentBall.x, currentBall.y, detectionSettings.ballSize, 0, Math.PI * 2);
-        ctx.stroke();
-        
-        // Center dot for precision
-        ctx.fillStyle = indicatorColor;
-        ctx.beginPath();
-        ctx.arc(currentBall.x, currentBall.y, 2, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Lock status
+        // GREEN CIRCLE for selected/tracked ball (user requested feedback)
         if (currentBall.locked) {
-          ctx.fillStyle = '#3b82f6';
-          ctx.font = 'bold 12px Arial';
-          ctx.textAlign = 'center';
-          ctx.fillText('🔒 LOCKED', currentBall.x, currentBall.y - detectionSettings.ballSize - 15);
+          // Bright green circle indicating ball is selected and ready for tracking
+          ctx.strokeStyle = '#22c55e'; // Bright green
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(currentBall.x, currentBall.y, detectionSettings.ballSize + 8, 0, Math.PI * 2);
+          ctx.stroke();
           
-          // Motion state
+          // Inner green circle for double emphasis
+          ctx.strokeStyle = '#16a34a'; // Darker green
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(currentBall.x, currentBall.y, detectionSettings.ballSize + 2, 0, Math.PI * 2);
+          ctx.stroke();
+          
+          // Green center dot
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath();
+          ctx.arc(currentBall.x, currentBall.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+          
+          // Motion state (minimal text)
           const motionColor = ballMotionState === 'moving' ? '#ef4444' : 
-                             ballMotionState === 'stopped' ? '#22c55e' : '#6b7280';
+                             ballMotionState === 'stopped' ? '#22c55e' : '#22c55e';
           ctx.fillStyle = motionColor;
-          ctx.font = 'bold 10px Arial';
-          ctx.fillText(ballMotionState.toUpperCase(), currentBall.x, currentBall.y + detectionSettings.ballSize + 20);
+          ctx.font = 'bold 11px Arial';
+          ctx.textAlign = 'center';
+          ctx.shadowColor = 'rgba(0,0,0,0.5)';
+          ctx.shadowBlur = 2;
+          ctx.fillText(ballMotionState.toUpperCase(), currentBall.x, currentBall.y + detectionSettings.ballSize + 25);
+          ctx.shadowBlur = 0;
+        } else {
+          // Light indicator for detected balls (not yet selected)
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(currentBall.x, currentBall.y, detectionSettings.ballSize, 0, Math.PI * 2);
+          ctx.stroke();
         }
-        
-        // Professional crosshair
-        ctx.strokeStyle = currentBall.locked ? '#3b82f6' : '#ef4444';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(currentBall.x - 25, currentBall.y);
-        ctx.lineTo(currentBall.x + 25, currentBall.y);
-        ctx.moveTo(currentBall.x, currentBall.y - 25);
-        ctx.lineTo(currentBall.x, currentBall.y + 25);
-        ctx.stroke();
       }
       
-      // Handle manual lock mode
-      if (manualLockMode) {
-        // Draw manual lock crosshair cursor
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 4;
-        ctx.setLineDash([15, 10]);
-        ctx.beginPath();
-        ctx.moveTo(canvas.width / 2 - 60, canvas.height / 2);
-        ctx.lineTo(canvas.width / 2 + 60, canvas.height / 2);
-        ctx.moveTo(canvas.width / 2, canvas.height / 2 - 60);
-        ctx.lineTo(canvas.width / 2, canvas.height / 2 + 60);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        
-        // Draw instruction text optimized for iPad
-        ctx.fillStyle = '#ef4444';
-        ctx.font = `bold ${isIpad ? '24px' : '16px'} Arial`;
+      // Simple tap-to-select mode (no crosshairs)
+      if (!lockedBall) {
+        // Show simple instruction without crosshairs
+        ctx.fillStyle = '#22c55e';
+        ctx.font = `bold ${isIpad ? '22px' : '18px'} Arial`;
         ctx.textAlign = 'center';
-        ctx.fillText(isIpad ? 'Tap to Lock Ball' : 'Click to Lock Ball', canvas.width / 2, canvas.height / 2 + 90);
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 4;
+        ctx.fillText('Tap any golf ball to start tracking', canvas.width / 2, 40);
+        ctx.shadowBlur = 0;
       }
       
       // [Professional ball tracking handled above]
@@ -712,9 +705,9 @@ export function BallTracer() {
     });
   }, [toast]);
 
-  // Enhanced ball selection with confirmation
+  // Simple tap-to-select ball tracking (no confirmation needed)
   const handleCanvasTouch = useCallback((event: React.TouchEvent | React.MouseEvent) => {
-    if (!manualLockMode || !canvasRef.current) return;
+    if (!canvasRef.current || !cameraInitialized) return;
     
     event.preventDefault();
     const canvas = canvasRef.current;
@@ -732,30 +725,36 @@ export function BallTracer() {
     const x = ((clientX - rect.left) / rect.width) * canvas.width;
     const y = ((clientY - rect.top) / rect.height) * canvas.height;
     
-    // Create ball candidate for confirmation
-    const candidate: BallCandidate = {
+    // Immediately lock ball at tap location (no confirmation)
+    const newLockedBall: BallPosition = {
       x: Math.round(x),
       y: Math.round(y),
       timestamp: Date.now(),
-      id: `candidate-${Date.now()}`
+      confidence: 1.0,
+      locked: true
     };
     
-    setSelectedCandidate(candidate);
-    setBallCandidates(prev => [...prev, candidate]);
-    setShowConfirmation(true);
+    setLockedBall(newLockedBall);
+    setBallPosition(newLockedBall);
+    setTrajectory([newLockedBall]); // Start new trajectory
+    setBallMotionState('stationary');
+    setTotalDistance(0);
     
-    // Add touch point for visual feedback
-    setTouchPoints(prev => [...prev, {
-      x: Math.round(x),
-      y: Math.round(y),
-      timestamp: Date.now()
-    }]);
+    // Clear any previous tracking data
+    setPredictedTrajectory([]);
+    setDistancePrediction(null);
+    
+    // Start tracking automatically
+    if (!isTracking) {
+      setIsTracking(true);
+      trackBall();
+    }
     
     toast({
-      title: "Ball Selected",
-      description: "Please confirm if this is a golf ball",
+      title: "Ball Locked",
+      description: `Tracking golf ball - move device to test lock`,
     });
-  }, [manualLockMode, toast]);
+  }, [cameraInitialized, isTracking, trackBall, toast]);
 
   // Confirm selected object as golf ball
   const confirmGolfBall = useCallback(() => {
@@ -976,53 +975,12 @@ export function BallTracer() {
               onTouchStart={handleCanvasTouch}
               onClick={handleCanvasTouch}
               style={{ 
-                cursor: manualLockMode ? 'crosshair' : 'default',
+                cursor: 'pointer', // Always show pointer for tap-to-select
                 touchAction: 'none' // Prevent scrolling on iPad
               }}
             />
             
-            {/* Ball Confirmation Modal */}
-            {showConfirmation && selectedCandidate && (
-              <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white rounded-lg p-6 mx-4 max-w-sm w-full shadow-2xl">
-                  <div className="text-center">
-                    <div className="mb-4">
-                      <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Target className="w-8 h-8 text-green-600" />
-                      </div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                        Confirm Golf Ball
-                      </h3>
-                      <p className="text-sm text-gray-600">
-                        Is the selected object at position ({selectedCandidate.x}, {selectedCandidate.y}) a golf ball?
-                      </p>
-                    </div>
-                    
-                    <div className="flex space-x-3">
-                      <Button
-                        onClick={confirmGolfBall}
-                        className="flex-1 bg-green-600 hover:bg-green-700"
-                        data-testid="button-confirm-golf-ball"
-                      >
-                        ✓ Yes, Golf Ball
-                      </Button>
-                      <Button
-                        onClick={rejectSelection}
-                        variant="outline"
-                        className="flex-1"
-                        data-testid="button-reject-selection"
-                      >
-                        ✗ Not Golf Ball
-                      </Button>
-                    </div>
-                    
-                    <p className="text-xs text-gray-500 mt-3">
-                      {isIpad ? 'Tap' : 'Click'} to confirm or reject the selection
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* Simple tap-to-select - no confirmation modal needed */}
             
             {/* Always Visible Camera Controls */}
             <div className="absolute top-2 right-2 sm:top-4 sm:right-4 flex flex-col sm:flex-row space-y-1 sm:space-y-0 sm:space-x-2 z-30">
@@ -1122,25 +1080,7 @@ export function BallTracer() {
                 </>
               )}
             </Button>
-            <Button 
-              onClick={toggleManualLock} 
-              variant={manualLockMode ? "destructive" : "outline"} 
-              className="w-full"
-              data-testid="button-manual-lock"
-              disabled={!cameraInitialized}
-            >
-              {manualLockMode ? (
-                <>
-                  <Unlock className="mr-2 h-4 w-4" />
-                  Cancel Lock
-                </>
-              ) : (
-                <>
-                  <Lock className="mr-2 h-4 w-4" />
-                  Manual Lock
-                </>
-              )}
-            </Button>
+            {/* Manual lock replaced with tap-to-select functionality */}
             <Button 
               onClick={clearTrajectory} 
               variant="outline" 
