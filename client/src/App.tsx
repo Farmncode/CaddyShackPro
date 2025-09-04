@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import BallTracerPage from "@/pages/ball-tracer-page";
+import GolfFeed from "@/pages/golf-feed";
 import AIGolfRevolution from "@/pages/ai-golf-revolution";
 
 function Router() {
@@ -19,9 +20,10 @@ function Router() {
         <Route path="/" component={Landing} />
       ) : (
         <>
-          <Route path="/" component={AIGolfRevolution} />
+          <Route path="/" component={GolfFeed} />
           <Route path="/home" component={Home} />
           <Route path="/ball-tracer" component={BallTracerPage} />
+          <Route path="/ai-features" component={AIGolfRevolution} />
         </>
       )}
       <Route component={NotFound} />
