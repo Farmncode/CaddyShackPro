@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import BallTracerPage from "@/pages/ball-tracer-page";
+import AIGolfRevolution from "@/pages/ai-golf-revolution";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -18,7 +19,8 @@ function Router() {
         <Route path="/" component={Landing} />
       ) : (
         <>
-          <Route path="/" component={Home} />
+          <Route path="/" component={AIGolfRevolution} />
+          <Route path="/home" component={Home} />
           <Route path="/ball-tracer" component={BallTracerPage} />
         </>
       )}
