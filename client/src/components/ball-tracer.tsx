@@ -75,16 +75,15 @@ export function BallTracer() {
         stream = await navigator.mediaDevices.getUserMedia(constraints);
       } catch (facingModeError) {
         console.warn('Facing mode constraint failed, trying basic video:', facingModeError);
-        // Fallback to basic video constraints
-        constraints = { 
+        // Fallback to basic video constraints without facingMode
+        stream = await navigator.mediaDevices.getUserMedia({ 
           video: { 
             width: { ideal: 1920, min: 640 },
             height: { ideal: 1080, min: 480 },
-            frameRate: { ideal: 60, min: 15 }
+            frameRate: { ideal: 30, min: 15 }
           }, 
           audio: false 
-        };
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        });
       }
       
       console.log('Camera stream obtained:', stream.getVideoTracks()[0]?.getSettings());
@@ -367,9 +366,13 @@ export function BallTracer() {
 
   // Initialize camera on component mount
   useEffect(() => {
-    initializeCamera();
+    // Auto-initialize camera on component mount
+    const timer = setTimeout(() => {
+      initializeCamera();
+    }, 100);
     
     return () => {
+      clearTimeout(timer);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
@@ -450,20 +453,56 @@ export function BallTracer() {
               data-testid="tracking-canvas"
             />
             
-            {/* Overlay Controls */}
-            <div className="absolute top-4 right-4 flex space-x-2">
+            {/* Camera Controls - Always visible */}
+            <div className="absolute top-4 right-4 flex space-x-2 z-10">
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={switchCamera}
-                className="bg-black/50 hover:bg-black/70"
+                className="bg-black/70 hover:bg-black/90 text-white border-white/20"
                 data-testid="button-switch-camera"
+                disabled={cameraPermission !== 'granted'}
               >
                 <RotateCcw className="h-4 w-4" />
               </Button>
-              <Badge variant="outline" className="bg-black/50 text-white">
+              <Badge variant="outline" className="bg-black/70 text-white border-white/20">
                 {currentCamera === 'front' ? 'Front' : 'Back'} Camera
               </Badge>
+            </div>
+            
+            {/* Camera Status Overlay and Manual Controls */}
+            <div className="absolute inset-0 flex items-center justify-center z-20">
+              {cameraPermission === 'loading' && (
+                <div className="text-center text-white">
+                  <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mb-4 mx-auto"></div>
+                  <p className="text-lg font-semibold mb-2">AI Scanning...</p>
+                  <p className="text-sm opacity-80">Initializing camera for ball tracking</p>
+                </div>
+              )}
+              {(cameraPermission === 'prompt' || cameraPermission === 'denied') && (
+                <div className="text-center text-white">
+                  <div className="w-32 h-32 border-2 border-dashed border-white/50 rounded-full flex items-center justify-center mb-4 mx-auto relative">
+                    <div className="absolute inset-4 border border-white/30 rounded-full flex items-center justify-center">
+                      <div className="w-3 h-3 bg-white/60 rounded-full"></div>
+                    </div>
+                    <div className="absolute top-8 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+                      <Camera className="h-6 w-6 text-white/60" />
+                    </div>
+                  </div>
+                  <p className="text-lg font-semibold mb-2">
+                    {cameraPermission === 'denied' ? 'Camera Access Denied' : 'Scanning for golf ball...'}
+                  </p>
+                  <Button
+                    onClick={initializeCamera}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-full font-semibold"
+                  >
+                    {cameraPermission === 'denied' ? 'Retry Camera Access' : 'Manual Lock'}
+                  </Button>
+                  <p className="text-xs opacity-60 mt-2">
+                    AI automatically detecting golf balls
+                  </p>
+                </div>
+              )}
             </div>
             
             {/* Ball Position Indicator */}
@@ -625,7 +664,7 @@ export function BallTracer() {
             </div>
             <div className="text-sm">
               <span className="text-gray-600">Permission:</span><br />
-              <Badge variant={cameraPermission === 'granted' ? 'default' : (cameraPermission === 'loading' ? 'secondary' : 'destructive')}>
+              <Badge variant={cameraPermission === 'granted' ? 'default' : cameraPermission === 'loading' ? 'secondary' : 'destructive'}>
                 {cameraPermission === 'loading' ? 'Initializing...' : cameraPermission}
               </Badge>
             </div>
