@@ -17,15 +17,53 @@ interface User {
   membershipTier?: string;
 }
 
-const voiceOptions = [
-  { name: "Classic Sports", description: "Professional tournament style" },
-  { name: "British Open", description: "Sophisticated British accent" },
-  { name: "Casual Coach", description: "Friendly and encouraging" },
-];
+interface VoiceOption {
+  voice_id: string;
+  name: string;
+  description: string;
+  category: string;
+}
 
 export default function Settings() {
   const { toast } = useToast();
   const { user, isLoading } = useAuth() as { user: User | null; isLoading: boolean };
+
+  // Fetch available commentator voices
+  const { data: voices = [], isLoading: voicesLoading } = useQuery<VoiceOption[]>({
+    queryKey: ['/api/voices/commentators'],
+    enabled: !!user,
+  });
+
+  const handleVoicePreview = async (voiceId: string, voiceName: string) => {
+    try {
+      const response = await fetch('/api/voices/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ voiceId, voiceStyle: voiceName })
+      });
+
+      if (response.ok) {
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        const audio = new Audio(audioUrl);
+        audio.play();
+        
+        toast({
+          title: "Voice Preview",
+          description: `Playing ${voiceName} sample...`,
+        });
+      } else {
+        throw new Error('Failed to generate preview');
+      }
+    } catch (error) {
+      console.error('Voice preview error:', error);
+      toast({
+        title: "Preview Error",
+        description: "Unable to play voice sample. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
 
   const handleSignOut = () => {
     toast({
@@ -166,30 +204,60 @@ export default function Settings() {
           </CardHeader>
           <CardContent>
             <div>
-              <label className="block text-sm text-foreground mb-2">Voice Selection</label>
-              <div className="space-y-2">
-                {voiceOptions.map((voice, index) => (
-                  <div
-                    key={voice.name}
-                    className={`flex items-center justify-between p-3 border border-border rounded-lg cursor-pointer ${
-                      index === 1 ? "bg-primary/10 border-primary" : ""
-                    }`}
-                    data-testid={`voice-option-${index}`}
-                  >
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{voice.name}</div>
-                      <div className="text-xs text-muted-foreground">{voice.description}</div>
+              <label className="block text-sm text-foreground mb-2">Professional Announcer Voices</label>
+              {voicesLoading ? (
+                <div className="space-y-2">
+                  {[...Array(3)].map((_, i) => (
+                    <div key={i} className="p-3 border border-border rounded-lg">
+                      <div className="w-32 h-4 bg-muted rounded animate-pulse mb-2" />
+                      <div className="w-48 h-3 bg-muted rounded animate-pulse" />
                     </div>
-                    {index === 1 ? (
-                      <i className="fas fa-check text-primary"></i>
-                    ) : (
-                      <Button variant="ghost" size="sm" data-testid={`button-preview-${index}`}>
-                        Preview
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {voices.map((voice, index) => (
+                    <div
+                      key={voice.voice_id}
+                      className={`flex items-center justify-between p-3 border border-border rounded-lg cursor-pointer ${
+                        index === 0 ? "bg-primary/10 border-primary" : ""
+                      }`}
+                      data-testid={`voice-option-${voice.voice_id}`}
+                    >
+                      <div>
+                        <div className="text-sm font-medium text-foreground">{voice.name}</div>
+                        <div className="text-xs text-muted-foreground">{voice.description}</div>
+                        <div className="text-xs text-accent mt-1 capitalize">{voice.category}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {index === 0 ? (
+                          <div className="flex items-center text-primary">
+                            <span className="text-xs mr-1">Selected</span>
+                            <i className="fas fa-check"></i>
+                          </div>
+                        ) : (
+                          <Button variant="ghost" size="sm" data-testid={`button-select-${voice.voice_id}`}>
+                            Select
+                          </Button>
+                        )}
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => handleVoicePreview(voice.voice_id, voice.name)}
+                          data-testid={`button-preview-${voice.voice_id}`}
+                        >
+                          Preview
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                  {voices.length === 0 && (
+                    <div className="text-center text-muted-foreground py-4">
+                      No professional voices available. Check your connection.
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

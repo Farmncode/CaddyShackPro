@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertPostSchema, insertTeeTimeBookingSchema } from "@shared/schema";
+import { elevenLabsService } from "./elevenlabs";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -415,6 +416,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error toggling follow:", error);
       res.status(400).json({ message: "Failed to toggle follow" });
+    }
+  });
+
+  // Voice synthesis routes
+  app.get('/api/voices/commentators', async (req, res) => {
+    try {
+      const voices = elevenLabsService.getAvailableVoices();
+      res.json(voices);
+    } catch (error) {
+      console.error("Error fetching commentator voices:", error);
+      res.status(500).json({ message: "Failed to fetch voices" });
+    }
+  });
+
+  app.post('/api/voices/preview', async (req, res) => {
+    try {
+      const { voiceId, voiceStyle } = req.body;
+      
+      if (!voiceId || !voiceStyle) {
+        return res.status(400).json({ message: "Voice ID and style are required" });
+      }
+
+      const audioBuffer = await elevenLabsService.previewVoice(voiceId, voiceStyle);
+      
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', audioBuffer.length);
+      res.send(audioBuffer);
+    } catch (error) {
+      console.error("Error generating voice preview:", error);
+      res.status(500).json({ message: "Failed to generate voice preview" });
+    }
+  });
+
+  app.post('/api/voices/commentary', isAuthenticated, async (req, res) => {
+    try {
+      const { text, voiceId, voiceStyle, situation } = req.body;
+      
+      if (!text || !voiceId || !voiceStyle) {
+        return res.status(400).json({ message: "Text, voice ID, and style are required" });
+      }
+
+      const audioBuffer = await elevenLabsService.generateCaddyCommentary(
+        text,
+        voiceId,
+        voiceStyle,
+        situation || 'analysis'
+      );
+      
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', audioBuffer.length);
+      res.send(audioBuffer);
+    } catch (error) {
+      console.error("Error generating commentary:", error);
+      res.status(500).json({ message: "Failed to generate commentary" });
     }
   });
 

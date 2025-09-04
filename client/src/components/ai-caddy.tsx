@@ -151,6 +151,12 @@ export default function AICaddy() {
   const [courseRecommendations, setCourseRecommendations] = useState<CourseRecommendation[]>([]);
   const [loadingWeather, setLoadingWeather] = useState(false);
   const [loadingRecommendations, setLoadingRecommendations] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [selectedVoice, setSelectedVoice] = useState({ 
+    voiceId: 'pNInz6obpgDQGcFmaJgB', 
+    voiceStyle: 'Bob Costas Style' 
+  });
+  const [isGeneratingVoice, setIsGeneratingVoice] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -245,6 +251,38 @@ export default function AICaddy() {
       console.error('Recommendations fetch error:', error);
     } finally {
       setLoadingRecommendations(false);
+    }
+  };
+
+  // Generate and play professional announcer commentary
+  const playCommentary = async (text: string, situation: 'approach' | 'putt' | 'tee' | 'analysis' = 'analysis') => {
+    if (!voiceEnabled || isGeneratingVoice) return;
+    
+    setIsGeneratingVoice(true);
+    try {
+      const response = await fetch('/api/voices/commentary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          voiceId: selectedVoice.voiceId,
+          voiceStyle: selectedVoice.voiceStyle,
+          situation
+        })
+      });
+
+      if (response.ok) {
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        const audio = new Audio(audioUrl);
+        audio.play();
+      } else {
+        console.error('Failed to generate commentary');
+      }
+    } catch (error) {
+      console.error('Commentary generation error:', error);
+    } finally {
+      setIsGeneratingVoice(false);
     }
   };
 
@@ -1049,13 +1087,21 @@ export default function AICaddy() {
     const elevationAdjustment = mockCourseData.elevation * 0.3;
     const recommendedDistance = 147 + windAdjustment + elevationAdjustment;
     
-    setShotPrediction({
+    const prediction = {
       club: getOptimalClub(recommendedDistance),
       confidence: 94,
       successRate: 87,
       alternatives: ['7-iron', '6-iron'],
       strategy: 'Aim 8 yards left to account for pin position and wind'
-    });
+    };
+    setShotPrediction(prediction);
+    
+    // Auto-play commentary for shot analysis if voice is enabled
+    if (voiceEnabled && !isGeneratingVoice) {
+      setTimeout(() => {
+        playCommentary(`${prediction.strategy}. I recommend using a ${prediction.club}.`, 'analysis');
+      }, 1000);
+    }
   };
 
   const getOptimalClub = (distance: number) => {
@@ -1211,7 +1257,23 @@ export default function AICaddy() {
           <Card className="p-4 bg-gradient-to-r from-green-50 to-blue-50 dark:from-green-950 dark:to-blue-950">
             <div className="flex items-center justify-between mb-3">
               <h4 className="font-semibold text-foreground">AI Shot Analysis</h4>
-              <Badge variant="secondary">{shotPrediction.confidence}% Confidence</Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">{shotPrediction.confidence}% Confidence</Badge>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => playCommentary(`${shotPrediction.strategy}. I recommend using a ${shotPrediction.club}.`, 'analysis')}
+                  disabled={isGeneratingVoice}
+                  data-testid="button-commentary-analysis"
+                  className="text-primary hover:text-primary/80"
+                >
+                  {isGeneratingVoice ? (
+                    <i className="fas fa-spinner fa-spin"></i>
+                  ) : (
+                    <i className="fas fa-volume-up"></i>
+                  )}
+                </Button>
+              </div>
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
