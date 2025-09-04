@@ -1255,14 +1255,14 @@ export default function AICaddy() {
               Yardage
             </Button>
             <Button
-              variant={ballTracerActive ? "default" : "outline"}
+              variant="outline"
               className="p-2 h-auto flex-col text-xs"
-              onClick={ballTracerActive ? stopCamera : startBallTracer}
+              onClick={() => window.location.href = '/ball-tracer'}
               data-testid="button-ball-tracer"
             >
-              <i className={`fas ${ballTracerActive ? 'fa-stop' : 'fa-route'} mb-1`}></i>
-              {ballTracerActive ? 'Stop Tracer' : 'Ball Tracer'}
-              {cameraReady && <div className="text-xs text-green-400">✓ Ready</div>}
+              <i className="fas fa-route mb-1"></i>
+              Ball Tracer
+              <div className="text-xs text-blue-400">✓ Working</div>
             </Button>
           </div>
           {cameraMode !== 'none' && (
@@ -1274,61 +1274,31 @@ export default function AICaddy() {
           )}
         </Card>
 
-        {/* Ball Tracer Feature */}
+        {/* Ball Tracer Feature - Using Working Component */}
         {ballTracerActive && (
-          <div className={`${cameraStream ? 'fixed inset-0 z-50 bg-black' : ''}`}>
-            <Card className={`${cameraStream ? 'h-full bg-black border-0 rounded-none p-0' : 'p-4 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-950 dark:to-red-950'}`}>
-              {!cameraStream && (
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-bold text-foreground flex items-center">
-                    <i className="fas fa-crosshairs text-orange-500 mr-2"></i>
-                    Advanced Ball Tracer
-                  </h4>
-                  {cameraReady && (
-                    <div className="flex items-center space-x-1">
-                      <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                      <span className="text-xs text-green-600 font-medium">READY</span>
-                    </div>
-                  )}
-                </div>
-              )}
+          <div className="fixed inset-0 z-50 bg-white">
+            <div className="h-full flex flex-col">
+              {/* Exit Button */}
+              <div className="p-4 flex justify-between items-center bg-gray-100">
+                <h2 className="text-lg font-bold">AI Caddy Ball Tracer</h2>
+                <Button 
+                  onClick={stopCamera}
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 border-red-600 hover:bg-red-50"
+                >
+                  Exit Tracer
+                </Button>
+              </div>
+              
+              {/* Working Ball Tracer Component */}
+              <div className="flex-1 overflow-auto">
+                <BallTracer />
+              </div>
+            </div>
+          </div>
+        )}
 
-              {/* Live Camera Feed */}
-              {cameraStream ? (
-                <div className="h-full w-full relative">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    controls={false}
-                    className="w-full h-full object-cover"
-                    style={{ backgroundColor: 'black' }}
-                    data-testid="camera-feed"
-                    onLoadedMetadata={async () => {
-                      console.log('Video loaded, dimensions:', videoRef.current?.videoWidth, 'x', videoRef.current?.videoHeight);
-                      try {
-                        await videoRef.current?.play();
-                        console.log('Video started playing from onLoadedMetadata');
-                      } catch (e) {
-                        console.error('Failed to play video in onLoadedMetadata:', e);
-                      }
-                    }}
-                    onCanPlay={async () => {
-                      console.log('Video can play');
-                      try {
-                        await videoRef.current?.play();
-                        console.log('Video started playing from onCanPlay');
-                      } catch (e) {
-                        console.error('Failed to play video in onCanPlay:', e);
-                      }
-                    }}
-                  />
-                  {/* Hidden canvas for image processing */}
-                  <canvas
-                    ref={canvasRef}
-                    className="hidden"
-                  />
                   {/* Ball Detection Overlay */}
                   <div className="absolute inset-0 pointer-events-none">
                     {/* Detected Ball Tracking Box */}
@@ -1641,9 +1611,8 @@ export default function AICaddy() {
                   </div>
                 </div>
               </div>
-            )}
+            </div>
           </Card>
-          </div>
         )}
 
         {/* GPS Ball Navigation */}

@@ -380,22 +380,22 @@ export function BallTracer() {
   }, [isTracking, trackBall, cameraInitialized]);
 
   return (
-    <div className="w-full max-w-4xl mx-auto p-4 space-y-4">
+    <div className="w-full max-w-4xl mx-auto p-2 sm:p-4 space-y-2 sm:space-y-4">
       {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold">Ball Tracer v2.1</h1>
-          <p className="text-gray-600">Advanced golf ball tracking technology - CACHE CLEARED</p>
-          <p className="text-xs text-gray-400">Build: {componentVersion}</p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-2 sm:space-y-0">
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl sm:text-3xl font-bold truncate">Ball Tracer v2.1</h1>
+          <p className="text-sm text-gray-600 hidden sm:block">Advanced golf ball tracking technology - CACHE CLEARED</p>
+          <p className="text-xs text-gray-400 hidden sm:block">Build: {componentVersion}</p>
         </div>
-        <div className="flex items-center space-x-2">
-          <Badge variant={isTracking ? "default" : "secondary"}>
-            {isTracking ? "Tracking Active" : cameraInitialized ? "Ready" : "Initializing..."}
+        <div className="flex items-center space-x-1 sm:space-x-2 flex-wrap">
+          <Badge variant={isTracking ? "default" : "secondary"} className="text-xs">
+            {isTracking ? "Active" : cameraInitialized ? "Ready" : "Init..."}
           </Badge>
-          <Badge variant={cameraPermission === 'granted' ? 'default' : 'destructive'}>
+          <Badge variant={cameraPermission === 'granted' ? 'default' : 'destructive'} className="text-xs">
             {cameraPermission}
           </Badge>
-          <Badge variant="outline" className="bg-green-100 text-green-800">
+          <Badge variant="outline" className="bg-green-100 text-green-800 text-xs hidden sm:inline-flex">
             NEW VERSION
           </Badge>
         </div>
@@ -420,18 +420,18 @@ export function BallTracer() {
             />
             
             {/* Always Visible Camera Controls */}
-            <div className="absolute top-4 right-4 flex space-x-2 z-30">
+            <div className="absolute top-2 right-2 sm:top-4 sm:right-4 flex flex-col sm:flex-row space-y-1 sm:space-y-0 sm:space-x-2 z-30">
               <Button
                 size="sm"
                 variant="secondary"
                 onClick={switchCamera}
-                className="bg-black/80 hover:bg-black text-white border-white/20"
+                className="bg-black/80 hover:bg-black text-white border-white/20 h-8 w-8 p-0 sm:h-10 sm:w-auto sm:px-3"
                 data-testid="button-switch-camera"
                 disabled={cameraPermission !== 'granted'}
               >
-                <RotateCcw className="h-4 w-4" />
+                <RotateCcw className="h-3 w-3 sm:h-4 sm:w-4" />
               </Button>
-              <Badge variant="outline" className="bg-black/80 text-white border-white/20">
+              <Badge variant="outline" className="bg-black/80 text-white border-white/20 text-xs hidden sm:inline-flex">
                 {currentCamera === 'front' ? 'Front' : 'Back'} Camera
               </Badge>
             </div>
@@ -492,12 +492,12 @@ export function BallTracer() {
       </Card>
 
       {/* Control Panel */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Controls</CardTitle>
+          <CardHeader className="pb-2 sm:pb-6">
+            <CardTitle className="text-base sm:text-lg">Controls</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-2 pt-0 sm:pt-6">
             <Button 
               onClick={toggleTracking} 
               className="w-full"
@@ -540,10 +540,10 @@ export function BallTracer() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Ball Stats</CardTitle>
+          <CardHeader className="pb-2 sm:pb-6">
+            <CardTitle className="text-base sm:text-lg">Ball Stats</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="space-y-1 sm:space-y-2 pt-0 sm:pt-6">
             <div className="flex justify-between">
               <span className="text-sm text-gray-600">Speed:</span>
               <span className="text-sm font-mono" data-testid="text-ball-speed">
