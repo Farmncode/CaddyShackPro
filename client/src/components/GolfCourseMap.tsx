@@ -62,9 +62,11 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   // Get API key
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
   
-  // Use Static Maps for reliable satellite imagery
-  const mapCenter = courseData ? courseData.location : holeData[currentHole as keyof typeof holeData]?.pin || { lat: 34.8099, lng: -120.4225 };
-  const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${mapCenter.lat},${mapCenter.lng}&zoom=${courseData ? 15 : 17}&size=600x300&maptype=satellite&key=${apiKey}`;
+  // Use Static Maps for reliable satellite imagery - ensure coordinates are always defined
+  const mapCenter = courseData?.location || holeData[currentHole as keyof typeof holeData]?.pin || { lat: 34.8099, lng: -120.4225 };
+  const lat = mapCenter?.lat || 34.8099;
+  const lng = mapCenter?.lng || -120.4225;
+  const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${courseData ? 15 : 17}&size=600x300&maptype=satellite&key=${apiKey}`;
 
   // Load Google Maps JavaScript API
   useEffect(() => {
