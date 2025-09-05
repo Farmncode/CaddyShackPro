@@ -68,7 +68,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         return;
       }
 
-      const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
+      const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
       console.log('Loading Google Maps with API key:', apiKey ? 'Key present' : 'No API key');
 
       // Remove any existing script first
@@ -331,7 +331,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         <div className="text-center">
           <div className="text-white mb-2">Loading golf course satellite imagery...</div>
           <div className="text-xs text-gray-400">
-            {import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? 'Connecting to Google Maps...' : 'Google Maps API key required'}
+            {import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? 'Connecting to Google Maps...' : 'Google Maps API key required'}
           </div>
         </div>
       </div>
@@ -348,7 +348,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
       
       {/* Debug Info */}
       <div className="mt-2 text-xs text-gray-500">
-        API Status: {import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? '✓ Key configured' : '✗ No API key'} | 
+        API Status: {import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? '✓ Key configured' : '✗ No API key'} | 
         Maps: {isLoaded ? '✓ Loaded' : '⧗ Loading'} |
         Course: {courseData ? `✓ ${courseData.name}` : '⧗ Demo data'}
       </div>
