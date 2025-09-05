@@ -216,7 +216,7 @@ export default function SystemDashboard() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Status</span>
-                    <Badge variant="outline">{admStatus.mode.toUpperCase()}</Badge>
+                    <Badge variant="outline">{(admStatus.mode || 'unknown').toUpperCase()}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Uptime</span>
@@ -244,7 +244,7 @@ export default function SystemDashboard() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Status</span>
-                    <Badge variant="outline">{apiStatus.mode.toUpperCase()}</Badge>
+                    <Badge variant="outline">{(apiStatus.mode || 'unknown').toUpperCase()}</Badge>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Active Tests</span>
