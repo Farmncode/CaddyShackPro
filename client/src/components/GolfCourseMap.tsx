@@ -46,6 +46,7 @@ declare global {
   interface Window {
     google: any;
     initMap: () => void;
+    initGoogleMaps: () => void;
   }
 }
 
@@ -61,17 +62,40 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   // Load Google Maps JavaScript API
   useEffect(() => {
     const loadGoogleMaps = () => {
-      if (window.google) {
+      if (window.google && window.google.maps && window.google.maps.Map) {
+        console.log('Google Maps already loaded');
         setIsLoaded(true);
         return;
       }
 
+      const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
+      console.log('Loading Google Maps with API key:', apiKey ? 'Key present' : 'No API key');
+
+      // Remove any existing script first
+      const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
+      if (existingScript) {
+        existingScript.remove();
+      }
+
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${import.meta.env.VITE_GOOGLE_PLACES_API_KEY || ''}&libraries=geometry`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=geometry&callback=initGoogleMaps`;
       script.async = true;
       script.defer = true;
-      script.onload = () => setIsLoaded(true);
-      script.onerror = () => console.error('Failed to load Google Maps API');
+
+      // Global callback function
+      window.initGoogleMaps = () => {
+        console.log('Google Maps API loaded successfully via callback');
+        console.log('Google Maps available:', !!window.google?.maps?.Map);
+        setIsLoaded(true);
+        delete window.initGoogleMaps; // Clean up
+      };
+
+      script.onerror = (error) => {
+        console.error('Failed to load Google Maps API:', error);
+        console.error('Check API key, billing, and Maps JavaScript API is enabled');
+        setIsLoaded(false);
+      };
+
       document.head.appendChild(script);
     };
 
@@ -87,25 +111,42 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
 
     // Use course location if available, otherwise default hole data
     const mapCenter = courseData ? courseData.location : hole.pin;
+    console.log('Initializing map with center:', mapCenter, 'courseData:', !!courseData);
     
-    // Initialize map centered on course or current hole
-    mapInstanceRef.current = new window.google.maps.Map(mapRef.current, {
-      center: mapCenter,
-      zoom: courseData ? 15 : 17, // Wider view for real courses
-      mapTypeId: 'satellite',
-      disableDefaultUI: false,
-      zoomControl: true,
-      mapTypeControl: true,
-      streetViewControl: false,
-      fullscreenControl: false,
-      styles: [
-        {
-          featureType: 'poi',
-          elementType: 'labels',
-          stylers: [{ visibility: 'off' }]
+    try {
+      // Initialize map centered on course or current hole
+      mapInstanceRef.current = new window.google.maps.Map(mapRef.current, {
+        center: mapCenter,
+        zoom: courseData ? 15 : 17, // Wider view for real courses
+        mapTypeId: 'satellite',
+        disableDefaultUI: false,
+        zoomControl: true,
+        mapTypeControl: true,
+        streetViewControl: false,
+        fullscreenControl: false,
+        styles: [
+          {
+            featureType: 'poi',
+            elementType: 'labels',
+            stylers: [{ visibility: 'off' }]
+          }
+        ]
+      });
+
+      console.log('Google Maps instance created successfully');
+      
+      // Wait a moment for map to initialize, then force a resize
+      setTimeout(() => {
+        if (mapInstanceRef.current) {
+          window.google.maps.event.trigger(mapInstanceRef.current, 'resize');
+          console.log('Map resized');
         }
-      ]
-    });
+      }, 100);
+
+    } catch (error) {
+      console.error('Error initializing Google Maps:', error);
+      return;
+    }
 
     // Add course info window if we have real course data
     if (courseData) {
@@ -287,7 +328,12 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   if (!isLoaded) {
     return (
       <div className="w-full h-64 bg-gray-800 rounded-lg flex items-center justify-center">
-        <div className="text-white">Loading golf course map...</div>
+        <div className="text-center">
+          <div className="text-white mb-2">Loading golf course satellite imagery...</div>
+          <div className="text-xs text-gray-400">
+            {import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? 'Connecting to Google Maps...' : 'Google Maps API key required'}
+          </div>
+        </div>
       </div>
     );
   }
@@ -299,6 +345,13 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         className="w-full h-64 rounded-lg border-2 border-gray-600"
         style={{ minHeight: '300px' }}
       />
+      
+      {/* Debug Info */}
+      <div className="mt-2 text-xs text-gray-500">
+        API Status: {import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? '✓ Key configured' : '✗ No API key'} | 
+        Maps: {isLoaded ? '✓ Loaded' : '⧗ Loading'} |
+        Course: {courseData ? `✓ ${courseData.name}` : '⧗ Demo data'}
+      </div>
       
       {/* Map Legend */}
       <div className="mt-3 bg-gray-800 rounded-lg p-3">
