@@ -201,4 +201,123 @@ export class GooglePlacesService {
     ];
     return times[Math.floor(Math.random() * times.length)];
   }
+
+  // Get detailed course information for hole mapping
+  async getCourseDetails(placeId: string): Promise<{ name: string; location: { lat: number; lng: number } } | null> {
+    if (!process.env.GOOGLE_PLACES_API_KEY) {
+      throw new Error('Google Places API key not configured');
+    }
+
+    try {
+      const detailsResponse = await this.client.placeDetails({
+        params: {
+          place_id: placeId,
+          fields: ['name', 'geometry'].join(','),
+          key: process.env.GOOGLE_PLACES_API_KEY,
+        },
+      });
+
+      const details = detailsResponse.data.result;
+      if (!details || !details.geometry?.location) {
+        return null;
+      }
+
+      return {
+        name: details.name || 'Unknown Golf Course',
+        location: {
+          lat: details.geometry.location.lat,
+          lng: details.geometry.location.lng
+        }
+      };
+    } catch (error) {
+      console.error('Error fetching course details:', error);
+      return null;
+    }
+  }
+
+  // Search for golf courses by text query
+  async searchGolfCoursesByText(query: string): Promise<GolfCourse[]> {
+    if (!process.env.GOOGLE_PLACES_API_KEY) {
+      throw new Error('Google Places API key not configured');
+    }
+
+    try {
+      const response = await this.client.textSearch({
+        params: {
+          query: query,
+          type: 'establishment',
+          key: process.env.GOOGLE_PLACES_API_KEY,
+        },
+      });
+
+      const places = response.data.results || [];
+      const golfCourses: GolfCourse[] = [];
+
+      for (const place of places.slice(0, 20)) {
+        if (!place.place_id || !place.geometry?.location) continue;
+
+        try {
+          const detailsResponse = await this.client.placeDetails({
+            params: {
+              place_id: place.place_id,
+              fields: [
+                'name',
+                'formatted_address',
+                'rating',
+                'user_ratings_total',
+                'price_level',
+                'opening_hours',
+                'formatted_phone_number',
+                'website',
+                'photos',
+                'geometry',
+                'vicinity'
+              ].join(','),
+              key: process.env.GOOGLE_PLACES_API_KEY,
+            },
+          });
+
+          const details = detailsResponse.data.result;
+          if (!details) continue;
+
+          const addressParts = details.formatted_address?.split(', ') || [];
+          const state = addressParts[addressParts.length - 2]?.split(' ')[0] || '';
+          const city = addressParts[addressParts.length - 3] || place.vicinity || '';
+
+          const golfCourse: GolfCourse = {
+            id: place.place_id,
+            name: details.name || place.name || 'Unknown Golf Course',
+            address: details.formatted_address || '',
+            city: city,
+            state: state,
+            rating: details.rating || 0,
+            reviews: details.user_ratings_total || 0,
+            priceRange: this.getPriceRange(details.price_level),
+            distance: 0, // Text search doesn't provide distance
+            holes: 18,
+            difficulty: this.getDifficulty(details.rating || 0),
+            amenities: this.getAmenities(),
+            phone: details.formatted_phone_number || '',
+            website: details.website || '',
+            image: this.getGolfEmoji(),
+            description: `${details.name} - ${city}, ${state}`,
+            availableToday: Math.random() > 0.3,
+            nextAvailableTime: this.getRandomTeeTime(),
+            latitude: place.geometry.location.lat,
+            longitude: place.geometry.location.lng,
+          };
+
+          golfCourses.push(golfCourse);
+        } catch (error) {
+          console.error('Error fetching course details:', error);
+          continue;
+        }
+      }
+
+      return golfCourses;
+    } catch (error) {
+      console.error('Google Places Text Search Error:', error);
+      throw new Error('Failed to search for golf courses');
+    }
+  }
 }
