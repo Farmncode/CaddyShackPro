@@ -150,6 +150,34 @@ export default function Landing() {
                 </p>
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center mb-4">
+                  <i className="fas fa-eye text-white text-xl"></i>
+                </div>
+                <CardTitle>AR Golf Tracker</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Revolutionary augmented reality club and ball trajectory visualization with real-time swing analysis.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center mb-4">
+                  <i className="fas fa-tv text-white text-xl"></i>
+                </div>
+                <CardTitle>Virtual Golf</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-muted-foreground">
+                  Indoor golf experience with famous courses, realistic physics, and camera motion tracking.
+                </p>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </div>
@@ -189,6 +217,10 @@ export default function Landing() {
                 <li className="flex items-center">
                   <i className="fas fa-check text-accent mr-3"></i>
                   Premium commentator voices
+                </li>
+                <li className="flex items-center">
+                  <i className="fas fa-check text-accent mr-3"></i>
+                  AR Golf Tracker & Virtual Golf
                 </li>
               </ul>
               
