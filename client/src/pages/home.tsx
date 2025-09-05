@@ -30,6 +30,9 @@ export default function Home() {
         return <TeeTimeBooking />;
       case "music":
         return <MusicSettings />;
+      case "course-gps":
+        window.location.href = '/course-management';
+        return null;
       case "shop":
         return <ProShop />;
       case "ball-tracer":
