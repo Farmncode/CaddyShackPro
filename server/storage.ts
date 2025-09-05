@@ -11,6 +11,11 @@ import {
   postLikes,
   postComments,
   userFollows,
+  enterpriseStaff,
+  courseProducts,
+  orders,
+  orderItems,
+  deliveryTracking,
   type User,
   type UpsertUser,
   type Caddy,
@@ -33,6 +38,16 @@ import {
   type InsertUserFollow,
   type Scorecard,
   type InsertScorecard,
+  type EnterpriseStaff,
+  type InsertEnterpriseStaff,
+  type CourseProduct,
+  type InsertCourseProduct,
+  type Order,
+  type InsertOrder,
+  type OrderItem,
+  type InsertOrderItem,
+  type DeliveryTracking,
+  type InsertDeliveryTracking,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, sql, and, or } from "drizzle-orm";
@@ -73,6 +88,37 @@ export interface IStorage {
 
   // Golf course operations
   getGolfCourses(): Promise<GolfCourse[]>;
+
+  // Enterprise Staff operations
+  getEnterpriseStaff(courseId: string): Promise<EnterpriseStaff[]>;
+  getEnterpriseStaffByEmail(email: string): Promise<EnterpriseStaff | undefined>;
+  createEnterpriseStaff(staff: InsertEnterpriseStaff): Promise<EnterpriseStaff>;
+  updateStaffLocation(staffId: string, latitude: number, longitude: number): Promise<void>;
+  updateStaffDutyStatus(staffId: string, isOnDuty: boolean): Promise<void>;
+
+  // Course Product operations
+  getCourseProducts(courseId: string, category?: string): Promise<CourseProduct[]>;
+  getCourseProduct(id: string): Promise<CourseProduct | undefined>;
+  createCourseProduct(product: InsertCourseProduct): Promise<CourseProduct>;
+  updateCourseProduct(id: string, updates: Partial<CourseProduct>): Promise<CourseProduct>;
+  deleteCourseProduct(id: string): Promise<void>;
+
+  // Order operations
+  createOrder(order: InsertOrder): Promise<Order>;
+  getOrder(id: string): Promise<Order | undefined>;
+  getOrdersForCourse(courseId: string, status?: string): Promise<(Order & { user: Partial<User>, items: (OrderItem & { product: CourseProduct })[] })[]>;
+  getOrdersForUser(userId: string): Promise<(Order & { items: (OrderItem & { product: CourseProduct })[] })[]>;
+  updateOrderStatus(orderId: string, status: string): Promise<void>;
+  assignOrderToStaff(orderId: string, staffId: string): Promise<void>;
+
+  // Order Item operations
+  createOrderItems(items: InsertOrderItem[]): Promise<OrderItem[]>;
+  getOrderItems(orderId: string): Promise<(OrderItem & { product: CourseProduct })[]>;
+
+  // Delivery Tracking operations
+  createDeliveryTracking(tracking: InsertDeliveryTracking): Promise<DeliveryTracking>;
+  getDeliveryTracking(orderId: string): Promise<DeliveryTracking[]>;
+  updateDeliveryLocation(orderId: string, staffId: string, latitude: number, longitude: number, notes?: string): Promise<void>;
   getGolfCourse(id: string): Promise<GolfCourse | undefined>;
   
   // Tee time booking operations
@@ -460,6 +506,202 @@ export class DatabaseStorage implements IStorage {
   // Legacy post like method (alias for togglePostLike)
   async likePost(postId: string, userId: string): Promise<PostLike | null> {
     return this.togglePostLike(postId, userId);
+  }
+
+  // Enterprise Staff operations
+  async getEnterpriseStaff(courseId: string): Promise<EnterpriseStaff[]> {
+    return await db.select().from(enterpriseStaff)
+      .where(and(eq(enterpriseStaff.courseId, courseId), eq(enterpriseStaff.isActive, true)))
+      .orderBy(enterpriseStaff.firstName);
+  }
+
+  async getEnterpriseStaffByEmail(email: string): Promise<EnterpriseStaff | undefined> {
+    const [staff] = await db.select().from(enterpriseStaff).where(eq(enterpriseStaff.email, email));
+    return staff;
+  }
+
+  async createEnterpriseStaff(staffData: InsertEnterpriseStaff): Promise<EnterpriseStaff> {
+    const [staff] = await db.insert(enterpriseStaff).values(staffData).returning();
+    return staff;
+  }
+
+  async updateStaffLocation(staffId: string, latitude: number, longitude: number): Promise<void> {
+    await db.update(enterpriseStaff)
+      .set({ 
+        currentLatitude: latitude.toString(),
+        currentLongitude: longitude.toString(),
+        updatedAt: new Date()
+      })
+      .where(eq(enterpriseStaff.id, staffId));
+  }
+
+  async updateStaffDutyStatus(staffId: string, isOnDuty: boolean): Promise<void> {
+    await db.update(enterpriseStaff)
+      .set({ isOnDuty, updatedAt: new Date() })
+      .where(eq(enterpriseStaff.id, staffId));
+  }
+
+  // Course Product operations
+  async getCourseProducts(courseId: string, category?: string): Promise<CourseProduct[]> {
+    const conditions = [eq(courseProducts.courseId, courseId), eq(courseProducts.isAvailable, true)];
+    if (category) {
+      conditions.push(eq(courseProducts.category, category));
+    }
+    
+    return await db.select().from(courseProducts)
+      .where(and(...conditions))
+      .orderBy(courseProducts.displayOrder, courseProducts.name);
+  }
+
+  async getCourseProduct(id: string): Promise<CourseProduct | undefined> {
+    const [product] = await db.select().from(courseProducts).where(eq(courseProducts.id, id));
+    return product;
+  }
+
+  async createCourseProduct(productData: InsertCourseProduct): Promise<CourseProduct> {
+    const [product] = await db.insert(courseProducts).values(productData).returning();
+    return product;
+  }
+
+  async updateCourseProduct(id: string, updates: Partial<CourseProduct>): Promise<CourseProduct> {
+    const [product] = await db.update(courseProducts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(courseProducts.id, id))
+      .returning();
+    return product;
+  }
+
+  async deleteCourseProduct(id: string): Promise<void> {
+    await db.update(courseProducts)
+      .set({ isAvailable: false, updatedAt: new Date() })
+      .where(eq(courseProducts.id, id));
+  }
+
+  // Order operations
+  async createOrder(orderData: InsertOrder): Promise<Order> {
+    // Generate unique order number
+    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
+    const [order] = await db.insert(orders)
+      .values({ ...orderData, orderNumber })
+      .returning();
+    return order;
+  }
+
+  async getOrder(id: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order;
+  }
+
+  async getOrdersForCourse(courseId: string, status?: string): Promise<(Order & { user: Partial<User>, items: (OrderItem & { product: CourseProduct })[] })[]> {
+    const conditions = [eq(orders.courseId, courseId)];
+    if (status) {
+      conditions.push(eq(orders.status, status));
+    }
+
+    const ordersWithUsers = await db
+      .select()
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(and(...conditions))
+      .orderBy(desc(orders.createdAt));
+
+    // Get order items for each order
+    const ordersWithItems = await Promise.all(
+      ordersWithUsers.map(async (row) => {
+        const items = await this.getOrderItems(row.orders.id);
+        return {
+          ...row.orders,
+          user: row.users ? {
+            id: row.users.id,
+            firstName: row.users.firstName,
+            lastName: row.users.lastName,
+            email: row.users.email
+          } : {},
+          items
+        };
+      })
+    );
+
+    return ordersWithItems;
+  }
+
+  async getOrdersForUser(userId: string): Promise<(Order & { items: (OrderItem & { product: CourseProduct })[] })[]> {
+    const userOrders = await db.select().from(orders)
+      .where(eq(orders.userId, userId))
+      .orderBy(desc(orders.createdAt));
+
+    const ordersWithItems = await Promise.all(
+      userOrders.map(async (order) => {
+        const items = await this.getOrderItems(order.id);
+        return { ...order, items };
+      })
+    );
+
+    return ordersWithItems;
+  }
+
+  async updateOrderStatus(orderId: string, status: string): Promise<void> {
+    const updateData: any = { status, updatedAt: new Date() };
+    
+    if (status === 'preparing') {
+      updateData.orderStartedAt = new Date();
+    } else if (status === 'delivered') {
+      updateData.orderCompletedAt = new Date();
+      updateData.actualDeliveryTime = new Date();
+    }
+
+    await db.update(orders).set(updateData).where(eq(orders.id, orderId));
+  }
+
+  async assignOrderToStaff(orderId: string, staffId: string): Promise<void> {
+    await db.update(orders)
+      .set({ assignedStaffId: staffId, updatedAt: new Date() })
+      .where(eq(orders.id, orderId));
+  }
+
+  // Order Item operations
+  async createOrderItems(items: InsertOrderItem[]): Promise<OrderItem[]> {
+    const createdItems = await db.insert(orderItems).values(items).returning();
+    return createdItems;
+  }
+
+  async getOrderItems(orderId: string): Promise<(OrderItem & { product: CourseProduct })[]> {
+    const itemsWithProducts = await db
+      .select()
+      .from(orderItems)
+      .leftJoin(courseProducts, eq(orderItems.productId, courseProducts.id))
+      .where(eq(orderItems.orderId, orderId));
+
+    return itemsWithProducts.map(row => ({
+      ...row.order_items,
+      product: row.course_products!
+    }));
+  }
+
+  // Delivery Tracking operations
+  async createDeliveryTracking(trackingData: InsertDeliveryTracking): Promise<DeliveryTracking> {
+    const [tracking] = await db.insert(deliveryTracking).values(trackingData).returning();
+    return tracking;
+  }
+
+  async getDeliveryTracking(orderId: string): Promise<DeliveryTracking[]> {
+    return await db.select().from(deliveryTracking)
+      .where(eq(deliveryTracking.orderId, orderId))
+      .orderBy(deliveryTracking.timestamp);
+  }
+
+  async updateDeliveryLocation(orderId: string, staffId: string, latitude: number, longitude: number, notes?: string): Promise<void> {
+    await this.createDeliveryTracking({
+      orderId,
+      staffId,
+      status: 'en_route',
+      latitude: latitude.toString(),
+      longitude: longitude.toString(),
+      notes
+    });
+
+    // Update staff location too
+    await this.updateStaffLocation(staffId, latitude, longitude);
   }
 }
 

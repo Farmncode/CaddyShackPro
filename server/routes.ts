@@ -13,6 +13,10 @@ import {
   insertPostLikeSchema,
   insertUserFollowSchema,
   insertScorecardSchema,
+  insertEnterpriseStaffSchema,
+  insertCourseProductSchema,
+  insertOrderSchema,
+  insertOrderItemSchema,
 } from "@shared/schema";
 import { ElevenLabsService } from "./elevenlabs";
 import { stripeService } from "./stripe";
@@ -887,6 +891,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating payment intent:", error);
       res.status(500).json({ message: "Failed to create payment intent" });
+    }
+  });
+
+  // ==========================================
+  // ENTERPRISE SYSTEM - Golf Course Marketplace
+  // ==========================================
+
+  // Golf Course Product Management
+  app.get('/api/course/:courseId/products', async (req, res) => {
+    try {
+      const { category } = req.query;
+      const products = await storage.getCourseProducts(req.params.courseId, category as string);
+      res.json(products);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/course/:courseId/products', async (req, res) => {
+    try {
+      const productData = insertCourseProductSchema.parse({
+        ...req.body,
+        courseId: req.params.courseId
+      });
+      const product = await storage.createCourseProduct(productData);
+      res.status(201).json(product);
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  // On-Course Ordering System
+  app.post('/api/orders', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+
+      const { items, ...orderData } = req.body;
+      
+      // Create order
+      const order = await storage.createOrder({
+        ...insertOrderSchema.parse({ ...orderData, userId }),
+      });
+
+      // Create order items
+      const orderItems = await storage.createOrderItems(
+        items.map((item: any) => ({
+          ...insertOrderItemSchema.parse(item),
+          orderId: order.id
+        }))
+      );
+
+      res.status(201).json({ order, items: orderItems });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/user/orders', isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req as any).user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ error: 'User not authenticated' });
+      }
+      
+      const orders = await storage.getOrdersForUser(userId);
+      res.json(orders);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/course/:courseId/orders', async (req, res) => {
+    try {
+      const { status } = req.query;
+      const orders = await storage.getOrdersForCourse(req.params.courseId, status as string);
+      res.json(orders);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/orders/:orderId/status', async (req, res) => {
+    try {
+      const { status } = req.body;
+      await storage.updateOrderStatus(req.params.orderId, status);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Stripe Payment Processing for Orders
+  app.post('/api/orders/:orderId/payment', isAuthenticated, async (req, res) => {
+    try {
+      const order = await storage.getOrder(req.params.orderId);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+
+      const paymentIntent = await stripeService.createPaymentIntent(
+        Math.round(parseFloat(order.totalAmount) * 100), // Convert to cents
+        'usd'
+      );
+
+      res.json({ clientSecret: paymentIntent.client_secret });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
     }
   });
 

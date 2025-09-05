@@ -224,6 +224,103 @@ export const scorecards = pgTable("scorecards", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Enterprise Staff (Golf Course Employees)
+export const enterpriseStaff = pgTable("enterprise_staff", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  courseId: varchar("course_id").notNull().references(() => golfCourses.id),
+  email: varchar("email").notNull().unique(),
+  firstName: varchar("first_name").notNull(),
+  lastName: varchar("last_name").notNull(),
+  role: varchar("role").default("staff"), // admin, manager, staff, delivery
+  phoneNumber: varchar("phone_number"),
+  isActive: boolean("is_active").default(true),
+  permissions: text("permissions").array().default(["view_orders", "manage_delivery"]),
+  currentLatitude: decimal("current_latitude", { precision: 10, scale: 8 }),
+  currentLongitude: decimal("current_longitude", { precision: 11, scale: 8 }),
+  isOnDuty: boolean("is_on_duty").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Golf Course Products (Enterprise Catalog)
+export const courseProducts = pgTable("course_products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  courseId: varchar("course_id").notNull().references(() => golfCourses.id),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  price: decimal("price", { precision: 8, scale: 2 }).notNull(),
+  category: varchar("category").notNull(), // food, beverage, golf_equipment, accessories
+  subcategory: varchar("subcategory"), // alcoholic, non_alcoholic, snacks, balls, tees
+  imageUrl: varchar("image_url"),
+  isAvailable: boolean("is_available").default(true),
+  inStock: boolean("in_stock").default(true),
+  stockQuantity: integer("stock_quantity"),
+  minOrderQuantity: integer("min_order_quantity").default(1),
+  maxOrderQuantity: integer("max_order_quantity"),
+  preparationTime: integer("preparation_time").default(10), // minutes
+  tags: text("tags").array(), // hot, cold, popular, alcoholic, etc
+  isAlcoholic: boolean("is_alcoholic").default(false),
+  calories: integer("calories"),
+  allergens: text("allergens").array(),
+  displayOrder: integer("display_order").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Order System
+export const orders = pgTable("orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  courseId: varchar("course_id").notNull().references(() => golfCourses.id),
+  orderNumber: varchar("order_number").notNull().unique(),
+  status: varchar("status").default("pending"), // pending, confirmed, preparing, out_for_delivery, delivered, cancelled
+  totalAmount: decimal("total_amount", { precision: 10, scale: 2 }).notNull(),
+  subtotal: decimal("subtotal", { precision: 10, scale: 2 }).notNull(),
+  tax: decimal("tax", { precision: 10, scale: 2 }).default("0.00"),
+  tip: decimal("tip", { precision: 10, scale: 2 }).default("0.00"),
+  deliveryFee: decimal("delivery_fee", { precision: 10, scale: 2 }).default("0.00"),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).default("0.00"),
+  paymentStatus: varchar("payment_status").default("pending"), // pending, paid, refunded
+  paymentIntentId: varchar("payment_intent_id"),
+  deliveryInstructions: text("delivery_instructions"),
+  assignedStaffId: varchar("assigned_staff_id").references(() => enterpriseStaff.id),
+  // Customer GPS location at time of order
+  deliveryLatitude: decimal("delivery_latitude", { precision: 10, scale: 8 }).notNull(),
+  deliveryLongitude: decimal("delivery_longitude", { precision: 11, scale: 8 }).notNull(),
+  deliveryLocationName: varchar("delivery_location_name"), // "Hole 7 Tee Box", "Clubhouse Patio"
+  estimatedDeliveryTime: timestamp("estimated_delivery_time"),
+  actualDeliveryTime: timestamp("actual_delivery_time"),
+  orderStartedAt: timestamp("order_started_at"),
+  orderCompletedAt: timestamp("order_completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Order Items
+export const orderItems = pgTable("order_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => orders.id),
+  productId: varchar("product_id").notNull().references(() => courseProducts.id),
+  quantity: integer("quantity").notNull(),
+  unitPrice: decimal("unit_price", { precision: 8, scale: 2 }).notNull(),
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull(),
+  specialInstructions: text("special_instructions"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Delivery Tracking
+export const deliveryTracking = pgTable("delivery_tracking", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  orderId: varchar("order_id").notNull().references(() => orders.id),
+  staffId: varchar("staff_id").notNull().references(() => enterpriseStaff.id),
+  status: varchar("status").notNull(), // assigned, picked_up, en_route, delivered
+  latitude: decimal("latitude", { precision: 10, scale: 8 }),
+  longitude: decimal("longitude", { precision: 11, scale: 8 }),
+  notes: text("notes"),
+  timestamp: timestamp("timestamp").defaultNow(),
+});
+
+// Legacy products table (keep for existing functionality)
 export const products = pgTable("products", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
@@ -291,6 +388,35 @@ export const insertScorecardSchema = createInsertSchema(scorecards).omit({
   createdAt: true,
 });
 
+export const insertEnterpriseStaffSchema = createInsertSchema(enterpriseStaff).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCourseProductSchema = createInsertSchema(courseProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  orderNumber: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOrderItemSchema = createInsertSchema(orderItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertDeliveryTrackingSchema = createInsertSchema(deliveryTracking).omit({
+  id: true,
+  timestamp: true,
+});
+
 // Types
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -314,3 +440,15 @@ export type Product = typeof products.$inferSelect;
 export type InsertPostLike = z.infer<typeof insertPostLikeSchema>;
 export type InsertPostComment = z.infer<typeof insertPostCommentSchema>;
 export type InsertUserFollow = z.infer<typeof insertUserFollowSchema>;
+
+// Enterprise Types
+export type EnterpriseStaff = typeof enterpriseStaff.$inferSelect;
+export type InsertEnterpriseStaff = z.infer<typeof insertEnterpriseStaffSchema>;
+export type CourseProduct = typeof courseProducts.$inferSelect;
+export type InsertCourseProduct = z.infer<typeof insertCourseProductSchema>;
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = z.infer<typeof insertOrderSchema>;
+export type OrderItem = typeof orderItems.$inferSelect;
+export type InsertOrderItem = z.infer<typeof insertOrderItemSchema>;
+export type DeliveryTracking = typeof deliveryTracking.$inferSelect;
+export type InsertDeliveryTracking = z.infer<typeof insertDeliveryTrackingSchema>;
