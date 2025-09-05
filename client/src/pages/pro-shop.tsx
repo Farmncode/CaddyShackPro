@@ -135,6 +135,45 @@ export default function ProShop() {
     }, 0);
   };
 
+  const handlePurchase = async (product: any) => {
+    try {
+      // Create payment intent for the product
+      const response = await fetch('/api/create-payment-intent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          amount: product.price
+        })
+      });
+
+      if (response.status === 401) {
+        alert('Please log in to make a purchase');
+        window.location.href = '/api/login';
+        return;
+      }
+
+      if (response.ok) {
+        const { clientSecret } = await response.json();
+        
+        // In a real app, you'd integrate with Stripe Elements here
+        // For now, show a success message
+        alert(`Payment processing initiated for ${product.name}! (Client Secret: ${clientSecret.slice(0, 20)}...)`);
+        
+        // Add to cart as confirmation
+        addToCart(product.id);
+      } else {
+        const error = await response.json();
+        alert(`Payment failed: ${error.message}`);
+      }
+    } catch (error) {
+      console.error('Error processing payment:', error);
+      alert('Payment processing failed. Please try again.');
+    }
+  };
+
   return (
     <div className="max-w-md mx-auto bg-white min-h-screen">
       {/* Instagram-style Header */}
@@ -240,16 +279,11 @@ export default function ProShop() {
                       ${product.price}
                     </div>
                     <button
-                      onClick={() => addToCart(product.id)}
-                      disabled={cart.includes(product.id)}
-                      className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-                        cart.includes(product.id)
-                          ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                          : 'bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:from-blue-600 hover:to-purple-700'
-                      }`}
-                      data-testid={`button-add-to-cart-${product.id}`}
+                      onClick={() => handlePurchase(product)}
+                      className="px-4 py-2 rounded-xl text-sm font-medium transition-colors bg-gradient-to-r from-green-500 to-blue-600 text-white hover:from-green-600 hover:to-blue-700"
+                      data-testid={`button-purchase-${product.id}`}
                     >
-                      {cart.includes(product.id) ? 'In Cart' : 'Add to Cart'}
+                      Buy Now ${product.price}
                     </button>
                   </div>
                 </div>

@@ -187,9 +187,49 @@ export default function CaddyMarketplace() {
     }
   };
 
-  const handleBookCaddy = (caddyId: string) => {
-    // Navigate to booking page
-    navigate(`/book-caddy/${caddyId}`);
+  const handleBookCaddy = async (caddyId: string) => {
+    try {
+      // Get selected caddy details
+      const selectedCaddy = caddies.find(c => c.id === caddyId);
+      if (!selectedCaddy) return;
+
+      // Create booking with real API
+      const response = await fetch('/api/caddy-bookings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          caddyId: caddyId,
+          bookingDate: new Date().toISOString().split('T')[0], // Today
+          startTime: '09:00',
+          duration: 240, // 4 hours
+          hourlyRate: selectedCaddy.hourlyRate,
+          totalAmount: selectedCaddy.hourlyRate * 4,
+          platformFee: selectedCaddy.hourlyRate * 4 * 0.15,
+          caddyEarnings: selectedCaddy.hourlyRate * 4 * 0.85,
+          notes: `Booking caddy ${selectedCaddy.name} through marketplace`
+        })
+      });
+
+      if (response.ok) {
+        const booking = await response.json();
+        alert(`Successfully booked ${selectedCaddy.name}! Booking ID: ${booking.id}`);
+        
+        // Refresh marketplace to update availability
+        fetchCaddies();
+      } else if (response.status === 401) {
+        alert('Please log in to book a caddy');
+        window.location.href = '/api/login';
+      } else {
+        const error = await response.json();
+        alert(`Booking failed: ${error.message}`);
+      }
+    } catch (error) {
+      console.error('Error booking caddy:', error);
+      alert('Failed to book caddy. Please try again.');
+    }
   };
 
   if (loading) {

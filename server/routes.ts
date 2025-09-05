@@ -6,6 +6,7 @@ import { GooglePlacesService } from "./services/googlePlaces";
 import { YouTubeMusicService } from "./services/youtubeMusic";
 import { insertPostSchema, insertTeeTimeBookingSchema } from "@shared/schema";
 import { ElevenLabsService } from "./elevenlabs";
+import { stripeService } from "./stripe";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -563,6 +564,110 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching caddy profile:", error);
       res.status(500).json({ message: "Failed to fetch caddy profile" });
+    }
+  });
+
+  // Stripe subscription routes
+  app.post('/api/create-subscription', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const userEmail = req.user.claims.email;
+      
+      // Get or create user in database
+      let user = await storage.getUser(userId);
+      if (!user) {
+        user = await storage.upsertUser({
+          id: userId,
+          email: userEmail,
+          firstName: req.user.claims.first_name,
+          lastName: req.user.claims.last_name,
+          profileImageUrl: req.user.claims.profile_image_url,
+        });
+      }
+
+      // Create or get Stripe customer
+      let stripeCustomerId = user.stripeCustomerId;
+      if (!stripeCustomerId) {
+        const customer = await stripeService.createCustomer(userEmail, userId);
+        stripeCustomerId = customer.id;
+        
+        // Update user with Stripe customer ID
+        await storage.upsertUser({
+          id: userId,
+          stripeCustomerId: stripeCustomerId,
+        });
+      }
+
+      // Create checkout session
+      const session = await stripeService.createSubscriptionCheckoutSession(
+        stripeCustomerId,
+        `${req.protocol}://${req.get('host')}/subscription-success`,
+        `${req.protocol}://${req.get('host')}/subscription-cancelled`
+      );
+
+      res.json({ checkoutUrl: session.url });
+    } catch (error) {
+      console.error("Error creating subscription:", error);
+      res.status(500).json({ message: "Failed to create subscription" });
+    }
+  });
+
+  app.get('/api/subscription-status', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeCustomerId) {
+        return res.json({ isActive: false });
+      }
+
+      const status = await stripeService.getSubscriptionStatus(user.stripeCustomerId);
+      res.json(status);
+    } catch (error) {
+      console.error("Error checking subscription status:", error);
+      res.status(500).json({ message: "Failed to check subscription status" });
+    }
+  });
+
+  app.post('/api/cancel-subscription', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (!user?.stripeCustomerId) {
+        return res.status(400).json({ message: "No subscription found" });
+      }
+
+      const status = await stripeService.getSubscriptionStatus(user.stripeCustomerId);
+      if (!status.isActive || !status.subscriptionId) {
+        return res.status(400).json({ message: "No active subscription found" });
+      }
+
+      await stripeService.cancelSubscription(status.subscriptionId);
+      res.json({ message: "Subscription cancelled successfully" });
+    } catch (error) {
+      console.error("Error cancelling subscription:", error);
+      res.status(500).json({ message: "Failed to cancel subscription" });
+    }
+  });
+
+  // Pro shop payment intent
+  app.post('/api/create-payment-intent', isAuthenticated, async (req: any, res) => {
+    try {
+      const { amount } = req.body;
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+
+      const paymentIntent = await stripeService.createPaymentIntent(
+        Math.round(amount * 100), // Convert to cents
+        'usd',
+        user?.stripeCustomerId
+      );
+
+      res.json({ clientSecret: paymentIntent.client_secret });
+    } catch (error) {
+      console.error("Error creating payment intent:", error);
+      res.status(500).json({ message: "Failed to create payment intent" });
     }
   });
 

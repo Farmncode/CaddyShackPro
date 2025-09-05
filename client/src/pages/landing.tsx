@@ -28,8 +28,32 @@ export default function Landing() {
             <Button 
               size="lg" 
               className="w-full sm:w-auto bg-accent hover:bg-accent/90 text-accent-foreground"
-              onClick={() => window.location.href = '/api/login'}
-              data-testid="button-login"
+              onClick={async () => {
+                try {
+                  const response = await fetch('/api/create-subscription', {
+                    method: 'POST',
+                    credentials: 'include'
+                  });
+                  
+                  if (response.status === 401) {
+                    // Not authenticated, redirect to login first
+                    window.location.href = '/api/login';
+                    return;
+                  }
+                  
+                  const data = await response.json();
+                  if (data.checkoutUrl) {
+                    window.location.href = data.checkoutUrl;
+                  } else {
+                    console.error('No checkout URL received');
+                  }
+                } catch (error) {
+                  console.error('Error starting subscription:', error);
+                  // Fallback to login
+                  window.location.href = '/api/login';
+                }
+              }}
+              data-testid="button-subscribe"
             >
               Get Started - $4.99/month
             </Button>
