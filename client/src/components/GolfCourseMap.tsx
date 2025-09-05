@@ -69,26 +69,26 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
     if (!courseCenter.lat || !courseCenter.lng) return courseCenter;
     
     // Create realistic hole positions spread across the golf course
-    // This simulates how holes are distributed across a real 18-hole layout
+    // Larger offsets to ensure visibly different satellite views for each hole
     const holeOffsets = {
-      1: { latOffset: 0.002, lngOffset: 0.001 },      // Front 9 - closer to clubhouse
-      2: { latOffset: 0.003, lngOffset: 0.002 },
-      3: { latOffset: 0.001, lngOffset: 0.003 },
-      4: { latOffset: -0.001, lngOffset: 0.004 },
-      5: { latOffset: -0.002, lngOffset: 0.003 },
-      6: { latOffset: -0.003, lngOffset: 0.001 },
-      7: { latOffset: -0.002, lngOffset: -0.001 },
-      8: { latOffset: -0.001, lngOffset: -0.003 },
-      9: { latOffset: 0.001, lngOffset: -0.002 },      // Returning towards clubhouse
-      10: { latOffset: 0.003, lngOffset: -0.001 },     // Back 9 - farther from clubhouse
-      11: { latOffset: 0.004, lngOffset: 0.001 },
-      12: { latOffset: 0.005, lngOffset: 0.003 },
-      13: { latOffset: 0.003, lngOffset: 0.005 },
-      14: { latOffset: 0.001, lngOffset: 0.006 },
-      15: { latOffset: -0.001, lngOffset: 0.005 },
-      16: { latOffset: -0.003, lngOffset: 0.003 },
-      17: { latOffset: -0.004, lngOffset: 0.001 },
-      18: { latOffset: -0.002, lngOffset: -0.001 }     // Finishing near clubhouse
+      1: { latOffset: 0.008, lngOffset: 0.004 },      // Front 9 - spread across course
+      2: { latOffset: 0.012, lngOffset: 0.008 },
+      3: { latOffset: 0.004, lngOffset: 0.012 },
+      4: { latOffset: -0.004, lngOffset: 0.016 },
+      5: { latOffset: -0.008, lngOffset: 0.012 },
+      6: { latOffset: -0.012, lngOffset: 0.004 },
+      7: { latOffset: -0.008, lngOffset: -0.004 },
+      8: { latOffset: -0.004, lngOffset: -0.012 },
+      9: { latOffset: 0.004, lngOffset: -0.008 },      // Back towards clubhouse area
+      10: { latOffset: 0.016, lngOffset: -0.004 },     // Back 9 - farther spread
+      11: { latOffset: 0.020, lngOffset: 0.004 },
+      12: { latOffset: 0.024, lngOffset: 0.012 },
+      13: { latOffset: 0.016, lngOffset: 0.020 },
+      14: { latOffset: 0.008, lngOffset: 0.024 },
+      15: { latOffset: -0.004, lngOffset: 0.020 },
+      16: { latOffset: -0.012, lngOffset: 0.012 },
+      17: { latOffset: -0.016, lngOffset: 0.004 },
+      18: { latOffset: -0.008, lngOffset: -0.004 }     // Finishing hole
     };
     
     const offset = holeOffsets[holeNumber as keyof typeof holeOffsets] || { latOffset: 0, lngOffset: 0 };
@@ -158,7 +158,10 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         console.log('Google Maps API loaded successfully via callback');
         console.log('Google Maps available:', !!window.google?.maps?.Map);
         setIsLoaded(true);
-        delete window.initGoogleMaps; // Clean up
+        // Clean up the global callback
+        if (window.initGoogleMaps) {
+          delete (window as any).initGoogleMaps;
+        }
       };
 
       script.onerror = (error) => {
@@ -403,8 +406,9 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
       <div className={`w-full ${isFullScreen ? 'h-96 max-w-4xl mx-auto' : 'h-64'} rounded-lg border-2 border-gray-600 overflow-hidden bg-gray-800 relative`}>
         {apiKey ? (
           <img 
+            key={`hole-${selectedHole}-${lat}-${lng}`}
             src={staticMapUrl}
-            alt="Golf course satellite view"
+            alt={`Hole ${selectedHole} satellite view`}
             className="w-full h-full object-cover"
             onLoad={() => {
               // Satellite image loaded successfully
@@ -415,11 +419,11 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
               const parent = e.currentTarget.parentElement;
               if (parent) {
                 parent.innerHTML = `
-                  <div class="flex items-center justify-center h-full text-white">
-                    <div class="text-center">
-                      <div class="text-lg mb-2">🛰️</div>
-                      <div class="text-sm">Satellite View Loading...</div>
-                      <div class="text-xs text-gray-400 mt-1">Retrying connection...</div>
+                  <div className="flex items-center justify-center h-full text-white">
+                    <div className="text-center">
+                      <div className="text-lg mb-2">🛰️</div>
+                      <div className="text-sm">Satellite View Loading...</div>
+                      <div className="text-xs text-gray-400 mt-1">Retrying connection...</div>
                     </div>
                   </div>
                 `;
@@ -431,7 +435,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
             <div className="text-center">
               <div className="text-lg mb-2">🗺️</div>
               <div className="text-sm">API Key Required</div>
-              <div class="text-xs text-gray-400 mt-1">Configure VITE_GOOGLE_PLACES_API_KEY</div>
+              <div className="text-xs text-gray-400 mt-1">Configure VITE_GOOGLE_PLACES_API_KEY</div>
             </div>
           </div>
         )}
