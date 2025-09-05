@@ -28,6 +28,7 @@ import CommentatorSettings from "@/pages/commentator-settings";
 import BecomeCaddy from "@/pages/become-caddy";
 import WhosPlaying from "@/pages/whos-playing";
 import CourseManagement from "@/pages/course-management";
+import LiveGPSCaddy from "@/pages/live-gps-caddy";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -59,6 +60,7 @@ function Router() {
           <Route path="/become-caddy" component={BecomeCaddy} />
           <Route path="/whos-playing" component={WhosPlaying} />
           <Route path="/course-management" component={CourseManagement} />
+          <Route path="/live-gps-caddy" component={LiveGPSCaddy} />
         </>
       )}
       <Route component={NotFound} />

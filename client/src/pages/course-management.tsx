@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, MapPin, ChevronDown, ToggleLeft, ToggleRight } from 'lucide-react';
+import { ArrowLeft, MapPin, Target, Wind, Thermometer, Compass, Zap, Brain, Navigation } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function CourseManagement() {
   const { isAuthenticated } = useAuth();
+  const [location, setLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [weatherData, setWeatherData] = useState<any>(null);
   const [distanceUnit, setDistanceUnit] = useState('yards');
-  const [windSlopeEnabled, setWindSlopeEnabled] = useState(false);
-  const [clubRecommendationsEnabled, setClubRecommendationsEnabled] = useState(false);
-  const [showDistanceDropdown, setShowDistanceDropdown] = useState(false);
+  const [currentHole, setCurrentHole] = useState(1);
+  const [pinDistance, setPinDistance] = useState<number | null>(null);
+  const [aiRecommendation, setAiRecommendation] = useState<string | null>(null);
+  const [isActive, setIsActive] = useState(false);
+  const [accuracy, setAccuracy] = useState<number | null>(null);
 
   // Load settings from localStorage
   useEffect(() => {

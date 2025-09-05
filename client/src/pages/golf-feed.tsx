@@ -288,7 +288,7 @@ export default function GolfFeed() {
           <button 
             className="p-2 text-gray-400 flex flex-col items-center" 
             data-testid="tab-course-gps"
-            onClick={() => window.location.href = '/course-management'}
+            onClick={() => window.location.href = '/live-gps-caddy'}
           >
             <MapPin className="h-5 w-5" />
             <span className="text-xs mt-1">Course GPS</span>
