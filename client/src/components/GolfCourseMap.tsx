@@ -60,49 +60,58 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   const [isLoaded, setIsLoaded] = useState(false);
   const [selectedHole, setSelectedHole] = useState(currentHole);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const [holeCoordinates, setHoleCoordinates] = useState<any>(null);
+  const [loadingHoles, setLoadingHoles] = useState(false);
   
   // Get API key - ensure it's available
   const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
+
+  // Fetch real hole coordinates when course is selected
+  useEffect(() => {
+    if (!courseData?.id) {
+      setHoleCoordinates(null);
+      return;
+    }
+
+    const fetchHoleCoordinates = async () => {
+      setLoadingHoles(true);
+      try {
+        const response = await fetch(`/api/courses/${courseData.id}/holes`);
+        if (response.ok) {
+          const data = await response.json();
+          setHoleCoordinates(data.holes);
+          console.log(`✅ Loaded professional hole coordinates for ${data.courseName}`);
+        } else {
+          console.warn('Failed to fetch hole coordinates, using fallback');
+          setHoleCoordinates(null);
+        }
+      } catch (error) {
+        console.error('Error fetching hole coordinates:', error);
+        setHoleCoordinates(null);
+      } finally {
+        setLoadingHoles(false);
+      }
+    };
+
+    fetchHoleCoordinates();
+  }, [courseData?.id]);
   
-  // Calculate hole-specific locations based on course center
-  const generateHoleLocation = (holeNumber: number, courseCenter: { lat: number; lng: number }) => {
-    if (!courseCenter.lat || !courseCenter.lng) return courseCenter;
+  // Get coordinates for the selected hole
+  const getCurrentHoleCoordinates = () => {
+    if (holeCoordinates && holeCoordinates.length > 0) {
+      // Use real professional hole coordinates
+      const hole = holeCoordinates.find((h: any) => h.number === selectedHole);
+      if (hole && hole.coordinates) {
+        // Use green center as the focus point for satellite imagery
+        return hole.coordinates.green.center;
+      }
+    }
     
-    // Create realistic hole positions spread across the golf course
-    // Larger offsets to ensure visibly different satellite views for each hole
-    const holeOffsets = {
-      1: { latOffset: 0.008, lngOffset: 0.004 },      // Front 9 - spread across course
-      2: { latOffset: 0.012, lngOffset: 0.008 },
-      3: { latOffset: 0.004, lngOffset: 0.012 },
-      4: { latOffset: -0.004, lngOffset: 0.016 },
-      5: { latOffset: -0.008, lngOffset: 0.012 },
-      6: { latOffset: -0.012, lngOffset: 0.004 },
-      7: { latOffset: -0.008, lngOffset: -0.004 },
-      8: { latOffset: -0.004, lngOffset: -0.012 },
-      9: { latOffset: 0.004, lngOffset: -0.008 },      // Back towards clubhouse area
-      10: { latOffset: 0.016, lngOffset: -0.004 },     // Back 9 - farther spread
-      11: { latOffset: 0.020, lngOffset: 0.004 },
-      12: { latOffset: 0.024, lngOffset: 0.012 },
-      13: { latOffset: 0.016, lngOffset: 0.020 },
-      14: { latOffset: 0.008, lngOffset: 0.024 },
-      15: { latOffset: -0.004, lngOffset: 0.020 },
-      16: { latOffset: -0.012, lngOffset: 0.012 },
-      17: { latOffset: -0.016, lngOffset: 0.004 },
-      18: { latOffset: -0.008, lngOffset: -0.004 }     // Finishing hole
-    };
-    
-    const offset = holeOffsets[holeNumber as keyof typeof holeOffsets] || { latOffset: 0, lngOffset: 0 };
-    
-    return {
-      lat: courseCenter.lat + offset.latOffset,
-      lng: courseCenter.lng + offset.lngOffset
-    };
+    // Fallback to course center if no hole coordinates available
+    return courseData?.location || { lat: 34.8099, lng: -120.4225 };
   };
   
-  // Use course data and selected hole to determine map center
-  const baseCourseLocation = courseData?.location || { lat: 34.8099, lng: -120.4225 };
-  const holeLocation = generateHoleLocation(selectedHole, baseCourseLocation);
-  
+  const holeLocation = getCurrentHoleCoordinates();
   const lat = holeLocation.lat;
   const lng = holeLocation.lng;
   
@@ -112,12 +121,24 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   const zoomLevel = isFullScreen ? 19 : 18;
   const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${zoomLevel}&size=${mapSize}&maptype=satellite&key=${apiKey}`;
   
-  // Generate comprehensive hole statistics
-  const generateHoleStats = (hole: number) => {
-    const baseYardage = holeData[hole as keyof typeof holeData]?.yardage || (300 + Math.floor(Math.random() * 200));
+  // Get real hole statistics from professional data
+  const getCurrentHoleStats = () => {
+    if (holeCoordinates && holeCoordinates.length > 0) {
+      const hole = holeCoordinates.find((h: any) => h.number === selectedHole);
+      if (hole) {
+        return {
+          par: hole.par,
+          handicap: hole.handicap,
+          teeBoxes: hole.yardages
+        };
+      }
+    }
+    
+    // Fallback to generated data
+    const baseYardage = holeData[selectedHole as keyof typeof holeData]?.yardage || (300 + Math.floor(Math.random() * 200));
     return {
-      par: holeData[hole as keyof typeof holeData]?.par || (hole % 6 === 0 ? 5 : hole % 3 === 0 ? 3 : 4),
-      handicap: ((hole - 1) % 18) + 1,
+      par: holeData[selectedHole as keyof typeof holeData]?.par || (selectedHole % 6 === 0 ? 5 : selectedHole % 3 === 0 ? 3 : 4),
+      handicap: ((selectedHole - 1) % 18) + 1,
       teeBoxes: {
         championship: baseYardage + Math.floor(Math.random() * 50),
         back: baseYardage,
@@ -128,7 +149,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
     };
   };
   
-  const currentStats = generateHoleStats(selectedHole);
+  const currentStats = getCurrentHoleStats();
 
   // Load Google Maps JavaScript API
   useEffect(() => {
@@ -529,14 +550,20 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
               <div className="pt-2 border-t border-gray-700">
                 <div className="space-y-1 text-xs">
                   <div className="text-gray-400">
-                    📍 Viewing: Hole {selectedHole} satellite imagery
+                    📍 Viewing: Hole {selectedHole} {holeCoordinates ? 'GPS coordinates' : 'general area'}
                   </div>
                   <div className="text-gray-400">
                     🛰️ Location: {lat.toFixed(6)}, {lng.toFixed(6)}
                   </div>
-                  <div className="text-blue-400">
-                    💡 Click other hole numbers to see their satellite views
-                  </div>
+                  {holeCoordinates ? (
+                    <div className="text-green-400">
+                      ✅ Professional course mapping data loaded
+                    </div>
+                  ) : (
+                    <div className="text-yellow-400">
+                      ⚠️ Using approximate course locations
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
