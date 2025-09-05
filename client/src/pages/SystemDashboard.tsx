@@ -159,7 +159,7 @@ export default function SystemDashboard() {
             <AlertCircle className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{admStatus.activeIssues.length}</div>
+            <div className="text-2xl font-bold">{admStatus.activeIssues?.length || 0}</div>
             <p className="text-xs text-muted-foreground">
               Auto-fix in progress
             </p>
@@ -172,7 +172,7 @@ export default function SystemDashboard() {
             <Lightbulb className="h-4 w-4 text-yellow-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{apiStatus.stats.totalOpportunities}</div>
+            <div className="text-2xl font-bold">{apiStatus.stats?.totalOpportunities || 0}</div>
             <p className="text-xs text-muted-foreground">
               Product improvements identified
             </p>
@@ -185,7 +185,7 @@ export default function SystemDashboard() {
             <TrendingUp className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{apiStatus.stats.totalCompletedImprovements}</div>
+            <div className="text-2xl font-bold">{apiStatus.stats?.totalCompletedImprovements || 0}</div>
             <p className="text-xs text-muted-foreground">
               Successfully deployed
             </p>
@@ -221,12 +221,12 @@ export default function SystemDashboard() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Uptime</span>
                     <span className="text-sm font-medium">
-                      {Math.floor(admStatus.uptime / 3600)}h {Math.floor((admStatus.uptime % 3600) / 60)}m
+                      {Math.floor((admStatus.uptime || 0) / 3600)}h {Math.floor(((admStatus.uptime || 0) % 3600) / 60)}m
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Fixes Applied</span>
-                    <span className="text-sm font-medium">{admStatus.appliedFixes.length}</span>
+                    <span className="text-sm font-medium">{admStatus.appliedFixes?.length || 0}</span>
                   </div>
                 </div>
               </CardContent>
@@ -248,12 +248,12 @@ export default function SystemDashboard() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Active Tests</span>
-                    <span className="text-sm font-medium">{apiStatus.activeImprovements.length}</span>
+                    <span className="text-sm font-medium">{apiStatus.activeImprovements?.length || 0}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Success Rate</span>
                     <span className="text-sm font-medium">
-                      {apiStatus.stats.totalCompletedImprovements > 0 ? '85%' : 'N/A'}
+                      {(apiStatus.stats?.totalCompletedImprovements || 0) > 0 ? '85%' : 'N/A'}
                     </span>
                   </div>
                 </div>
@@ -268,7 +268,7 @@ export default function SystemDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {admStatus.appliedFixes.slice(-3).map((fix, index) => (
+                {(admStatus.appliedFixes || []).slice(-3).map((fix, index) => (
                   <div key={index} className="flex items-center space-x-3 p-2 bg-muted/50 rounded">
                     <Zap className="w-4 h-4 text-blue-600" />
                     <div className="flex-1">
@@ -279,7 +279,7 @@ export default function SystemDashboard() {
                   </div>
                 ))}
                 
-                {apiStatus.completedImprovements.slice(-2).map((improvement, index) => (
+                {(apiStatus.completedImprovements || []).slice(-2).map((improvement, index) => (
                   <div key={index} className="flex items-center space-x-3 p-2 bg-green-50 rounded">
                     <TrendingUp className="w-4 h-4 text-green-600" />
                     <div className="flex-1">
@@ -290,7 +290,7 @@ export default function SystemDashboard() {
                   </div>
                 ))}
                 
-                {admStatus.appliedFixes.length === 0 && apiStatus.completedImprovements.length === 0 && (
+                {(admStatus.appliedFixes?.length || 0) === 0 && (apiStatus.completedImprovements?.length || 0) === 0 && (
                   <p className="text-center text-muted-foreground">No recent activity</p>
                 )}
               </div>
