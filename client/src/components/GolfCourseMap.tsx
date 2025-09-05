@@ -180,9 +180,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         console.log('Google Maps available:', !!window.google?.maps?.Map);
         setIsLoaded(true);
         // Clean up the global callback
-        if (window.initGoogleMaps) {
-          delete (window as any).initGoogleMaps;
-        }
+        delete (window as any).initGoogleMaps;
       };
 
       script.onerror = (error) => {

@@ -31,6 +31,8 @@ import {
   type InsertPostComment,
   type UserFollow,
   type InsertUserFollow,
+  type Scorecard,
+  type InsertScorecard,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, sql, and, or } from "drizzle-orm";
@@ -82,6 +84,19 @@ export interface IStorage {
   // Product operations
   getProducts(): Promise<Product[]>;
   getProduct(id: string): Promise<Product | undefined>;
+  
+  // Scorecard operations
+  getScorecards(userId: string): Promise<Scorecard[]>;
+  createScorecard(scorecard: InsertScorecard): Promise<Scorecard>;
+  updateScorecard(id: string, scorecard: Partial<InsertScorecard>): Promise<Scorecard>;
+  
+  // Additional caddy operations
+  getAvailableCaddies(filters?: { latitude?: number; longitude?: number; radius?: number }): Promise<Caddy[]>;
+  createOrUpdateCaddyProfile(caddyData: InsertCaddy & { id?: string }): Promise<Caddy>;
+  getCaddyProfile(userId: string): Promise<Caddy | undefined>;
+  
+  // Legacy post like method (alias for togglePostLike)
+  likePost(postId: string, userId: string): Promise<PostLike | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -170,7 +185,7 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(caddyReviews.caddyId, caddyId), eq(caddyReviews.isPublic, true)))
       .orderBy(desc(caddyReviews.createdAt));
 
-    return reviewsWithUsers;
+    return reviewsWithUsers.filter(r => r.user !== null) as (CaddyReview & { user: Partial<User> })[];
   }
 
   async createCaddyReview(reviewData: InsertCaddyReview): Promise<CaddyReview> {
@@ -288,7 +303,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(postComments.postId, postId))
       .orderBy(postComments.createdAt);
 
-    return commentsWithUsers;
+    return commentsWithUsers.filter(c => c.user !== null) as (PostComment & { user: Partial<User> })[];
   }
 
   // User follow operations
@@ -400,6 +415,51 @@ export class DatabaseStorage implements IStorage {
   async getProduct(id: string): Promise<Product | undefined> {
     const [product] = await db.select().from(products).where(eq(products.id, id));
     return product;
+  }
+  
+  // Scorecard operations
+  async getScorecards(userId: string): Promise<Scorecard[]> {
+    return await db.select().from(scorecards).where(eq(scorecards.createdById, userId)).orderBy(desc(scorecards.createdAt));
+  }
+
+  async createScorecard(scorecardData: InsertScorecard): Promise<Scorecard> {
+    const [scorecard] = await db.insert(scorecards).values(scorecardData).returning();
+    return scorecard;
+  }
+
+  async updateScorecard(id: string, scorecardData: Partial<InsertScorecard>): Promise<Scorecard> {
+    const [scorecard] = await db.update(scorecards)
+      .set(scorecardData)
+      .where(eq(scorecards.id, id))
+      .returning();
+    return scorecard;
+  }
+  
+  // Additional caddy operations
+  async getAvailableCaddies(filters?: { latitude?: number; longitude?: number; radius?: number }): Promise<Caddy[]> {
+    return this.getCaddies(filters);
+  }
+
+  async createOrUpdateCaddyProfile(caddyData: InsertCaddy & { id?: string }): Promise<Caddy> {
+    if (caddyData.id) {
+      const [caddy] = await db.update(caddies)
+        .set({ ...caddyData, updatedAt: new Date() })
+        .where(eq(caddies.id, caddyData.id))
+        .returning();
+      return caddy;
+    } else {
+      return this.createCaddy(caddyData);
+    }
+  }
+
+  async getCaddyProfile(userId: string): Promise<Caddy | undefined> {
+    const [caddy] = await db.select().from(caddies).where(eq(caddies.userId, userId));
+    return caddy;
+  }
+  
+  // Legacy post like method (alias for togglePostLike)
+  async likePost(postId: string, userId: string): Promise<PostLike | null> {
+    return this.togglePostLike(postId, userId);
   }
 }
 

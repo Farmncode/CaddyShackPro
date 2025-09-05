@@ -165,7 +165,7 @@ export const postComments = pgTable("post_comments", {
   userId: varchar("user_id").notNull().references(() => users.id),
   content: text("content").notNull(),
   likes: integer("likes").default(0),
-  parentCommentId: varchar("parent_comment_id").references(() => postComments.id),
+  parentCommentId: varchar("parent_comment_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -311,3 +311,6 @@ export type InsertTeeTimeBooking = z.infer<typeof insertTeeTimeBookingSchema>;
 export type Scorecard = typeof scorecards.$inferSelect;
 export type InsertScorecard = z.infer<typeof insertScorecardSchema>;
 export type Product = typeof products.$inferSelect;
+export type InsertPostLike = z.infer<typeof insertPostLikeSchema>;
+export type InsertPostComment = z.infer<typeof insertPostCommentSchema>;
+export type InsertUserFollow = z.infer<typeof insertUserFollowSchema>;

@@ -4,7 +4,16 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { GooglePlacesService } from "./services/googlePlaces";
 import { YouTubeMusicService } from "./services/youtubeMusic";
-import { insertPostSchema, insertTeeTimeBookingSchema } from "@shared/schema";
+import {
+  insertCaddyBookingSchema,
+  insertPostSchema,
+  insertTeeTimeBookingSchema,
+  insertCaddyReviewSchema,
+  insertPostCommentSchema,
+  insertPostLikeSchema,
+  insertUserFollowSchema,
+  insertScorecardSchema,
+} from "@shared/schema";
 import { ElevenLabsService } from "./elevenlabs";
 import { stripeService } from "./stripe";
 
@@ -49,9 +58,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/posts/:id/like', isAuthenticated, async (req, res) => {
+  app.post('/api/posts/:id/like', isAuthenticated, async (req: any, res) => {
     try {
-      await storage.likePost(req.params.id);
+      await storage.likePost(req.params.id, req.user.claims.sub);
       res.json({ success: true });
     } catch (error) {
       console.error("Error liking post:", error);
@@ -381,6 +390,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Get course details from Google Places
       const courseDetails = await googlePlacesService.getCourseDetails(courseId);
+      
+      if (!courseDetails) {
+        return res.status(404).json({ message: "Course not found" });
+      }
       
       // Generate hole information (in a real app, this would come from course databases)
       const holes = Array.from({ length: 18 }, (_, i) => {
@@ -848,7 +861,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const paymentIntent = await stripeService.createPaymentIntent(
         Math.round(amount * 100), // Convert to cents
         'usd',
-        user?.stripeCustomerId
+        user?.stripeCustomerId || undefined
       );
 
       res.json({ clientSecret: paymentIntent.client_secret });

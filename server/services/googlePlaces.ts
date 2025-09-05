@@ -75,7 +75,7 @@ export class GooglePlacesService {
                 'photos',
                 'geometry',
                 'vicinity'
-              ].join(','),
+              ],
               key: process.env.GOOGLE_PLACES_API_KEY,
             },
           });
@@ -212,7 +212,7 @@ export class GooglePlacesService {
       const detailsResponse = await this.client.placeDetails({
         params: {
           place_id: placeId,
-          fields: ['name', 'geometry'].join(','),
+          fields: ['name', 'geometry'],
           key: process.env.GOOGLE_PLACES_API_KEY,
         },
       });
@@ -245,7 +245,6 @@ export class GooglePlacesService {
       const response = await this.client.textSearch({
         params: {
           query: query,
-          type: 'establishment',
           key: process.env.GOOGLE_PLACES_API_KEY,
         },
       });
@@ -272,7 +271,7 @@ export class GooglePlacesService {
                 'photos',
                 'geometry',
                 'vicinity'
-              ].join(','),
+              ],
               key: process.env.GOOGLE_PLACES_API_KEY,
             },
           });
