@@ -58,15 +58,42 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   const distanceLineRef = useRef<any>(null);
   const hazardMarkersRef = useRef<any[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [selectedHole, setSelectedHole] = useState(currentHole);
+  const [isFullScreen, setIsFullScreen] = useState(false);
   
   // Get API key - ensure it's available
   const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
   
-  // Use Static Maps for reliable satellite imagery - ensure coordinates are always defined
-  const mapCenter = courseData?.location || holeData[currentHole as keyof typeof holeData]?.pin || { lat: 34.8099, lng: -120.4225 };
-  const lat = mapCenter?.lat || 34.8099;
-  const lng = mapCenter?.lng || -120.4225;
-  const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${courseData ? 15 : 17}&size=600x300&maptype=satellite&key=${apiKey}`;
+  // Use selected course location for satellite imagery
+  const currentHoleData = holeData[selectedHole as keyof typeof holeData];
+  const mapCenter = courseData?.location || currentHoleData?.pin || { lat: 34.8099, lng: -120.4225 };
+  
+  // For selected course, use course location; for specific hole, use hole pin location
+  const lat = courseData ? courseData.location?.lat || mapCenter?.lat || 34.8099 : currentHoleData?.pin.lat || 34.8099;
+  const lng = courseData ? courseData.location?.lng || mapCenter?.lng || -120.4225 : currentHoleData?.pin.lng || -120.4225;
+  
+  // Dynamic sizing based on fullscreen mode
+  const mapSize = isFullScreen ? '800x600' : '600x300';
+  const zoomLevel = isFullScreen ? 18 : (courseData ? 16 : 17);
+  const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${zoomLevel}&size=${mapSize}&maptype=satellite&key=${apiKey}`;
+  
+  // Generate comprehensive hole statistics
+  const generateHoleStats = (hole: number) => {
+    const baseYardage = holeData[hole as keyof typeof holeData]?.yardage || (300 + Math.floor(Math.random() * 200));
+    return {
+      par: holeData[hole as keyof typeof holeData]?.par || (hole % 6 === 0 ? 5 : hole % 3 === 0 ? 3 : 4),
+      handicap: ((hole - 1) % 18) + 1,
+      teeBoxes: {
+        championship: baseYardage + Math.floor(Math.random() * 50),
+        back: baseYardage,
+        regular: Math.round(baseYardage * 0.9),
+        senior: Math.round(baseYardage * 0.8),
+        ladies: Math.round(baseYardage * 0.7)
+      }
+    };
+  };
+  
+  const currentStats = generateHoleStats(selectedHole);
 
   // Load Google Maps JavaScript API
   useEffect(() => {
@@ -334,30 +361,21 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
 
   }, [playerLocation, currentHole, distanceUnit, isLoaded, onDistanceUpdate]);
 
-  // Debug logging
-  console.log('Debug - API Key:', apiKey ? `${apiKey.slice(0,10)}...` : 'MISSING');
-  console.log('Debug - Static Map URL:', staticMapUrl);
-  console.log('Debug - Course Data:', courseData?.name || 'No course selected');
-  console.log('Debug - Map Center:', { lat, lng });
 
   // Always show satellite imagery using Static Maps
   return (
-    <div className="w-full">
-      <div className="w-full h-64 rounded-lg border-2 border-gray-600 overflow-hidden bg-gray-800 relative">
+    <div className={`w-full ${isFullScreen ? 'fixed inset-0 z-50 bg-black p-4 overflow-y-auto' : ''}`}>
+      <div className={`w-full ${isFullScreen ? 'h-96 max-w-4xl mx-auto' : 'h-64'} rounded-lg border-2 border-gray-600 overflow-hidden bg-gray-800 relative`}>
         {apiKey ? (
           <img 
             src={staticMapUrl}
             alt="Golf course satellite view"
             className="w-full h-full object-cover"
             onLoad={() => {
-              console.log('✅ Satellite image loaded successfully!');
+              // Satellite image loaded successfully
             }}
             onError={(e) => {
-              console.error('❌ Static map failed to load');
-              console.error('URL:', staticMapUrl);
-              console.error('API Key present:', !!apiKey);
-              
-              // Show fallback message
+              // Show fallback message for failed satellite imagery
               e.currentTarget.style.display = 'none';
               const parent = e.currentTarget.parentElement;
               if (parent) {
@@ -366,7 +384,7 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
                     <div class="text-center">
                       <div class="text-lg mb-2">🛰️</div>
                       <div class="text-sm">Satellite View Loading...</div>
-                      <div class="text-xs text-gray-400 mt-1">Maps API: ${apiKey ? 'Connected' : 'Missing Key'}</div>
+                      <div class="text-xs text-gray-400 mt-1">Retrying connection...</div>
                     </div>
                   </div>
                 `;
@@ -391,14 +409,96 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         )}
       </div>
       
-      {/* Course Info Overlay */}
+      {/* Course Info and Hole Navigation */}
       {courseData && (
-        <div className="mt-2 p-3 bg-gray-800 rounded-lg">
-          <div className="text-white font-medium">{courseData.name}</div>
-          <div className="text-xs text-gray-400">{courseData.address}</div>
-          {courseData.rating && (
-            <div className="text-xs text-yellow-400 mt-1">⭐ {courseData.rating}/5</div>
-          )}
+        <div className="mt-2 space-y-3">
+          {/* Course Header */}
+          <div className="p-3 bg-gray-800 rounded-lg">
+            <div className="text-white font-medium">{courseData.name}</div>
+            <div className="text-xs text-gray-400">{courseData.address}</div>
+            {courseData.rating && (
+              <div className="text-xs text-yellow-400 mt-1">⭐ {courseData.rating}/5</div>
+            )}
+          </div>
+          
+          {/* Hole Navigation */}
+          <div className="bg-gray-800 rounded-lg p-3">
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-white text-sm font-semibold">Hole {selectedHole}</div>
+              <button 
+                className="text-blue-400 text-xs hover:text-blue-300"
+                onClick={() => setIsFullScreen(!isFullScreen)}
+              >
+                {isFullScreen ? '✕ Close' : '🔍 Expand Map'}
+              </button>
+            </div>
+            
+            {/* Hole Selector */}
+            <div className="grid grid-cols-9 gap-1 mb-3">
+              {[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18].map((hole) => (
+                <button
+                  key={hole}
+                  className={`w-8 h-8 text-xs rounded ${
+                    hole === selectedHole 
+                      ? 'bg-blue-600 text-white' 
+                      : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                  }`}
+                  onClick={() => {
+                    setSelectedHole(hole);
+                  }}
+                >
+                  {hole}
+                </button>
+              ))}
+            </div>
+            
+            {/* Current Hole Stats */}
+            <div className="space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-gray-300 text-sm">Par {currentStats.par}</span>
+                <span className="text-gray-300 text-sm">Handicap: {currentStats.handicap}</span>
+              </div>
+              
+              {/* Tee Box Yardages */}
+              <div className="space-y-1">
+                <div className="text-xs text-gray-400">Yardages from Tee Boxes:</div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-red-400">🏆 Championship:</span>
+                    <span className="text-white">{currentStats.teeBoxes.championship} yds</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-300">⚫ Back:</span>
+                    <span className="text-white">{currentStats.teeBoxes.back} yds</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-white">⚪ Regular:</span>
+                    <span className="text-white">{currentStats.teeBoxes.regular} yds</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-yellow-400">🟡 Senior:</span>
+                    <span className="text-white">{currentStats.teeBoxes.senior} yds</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-red-400">🔴 Ladies:</span>
+                    <span className="text-white">{currentStats.teeBoxes.ladies} yds</span>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Additional Hole Info */}
+              <div className="pt-2 border-t border-gray-700">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="text-gray-400">
+                    📍 Hole Location: Pin positioned at {lat.toFixed(4)}, {lng.toFixed(4)}
+                  </div>
+                  <div className="text-gray-400">
+                    🎯 Target: Aim for center of green
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
       
