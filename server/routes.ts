@@ -24,6 +24,7 @@ import { adm } from "./adm/core";
 import { admTelemetryMiddleware, admErrorMiddleware, admHealthMiddleware, admDashboardRoutes } from "./adm/middleware";
 import { api } from "./api/core";
 import { apiMetricsMiddleware, apiDashboardRoutes } from "./api/middleware";
+import { aiCoachService } from "./aiCoach";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Start ADM (AI Debugging Machine) for autonomous monitoring
@@ -1001,6 +1002,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ clientSecret: paymentIntent.client_secret });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // AI Coach Routes
+  app.post('/api/ai-coach/realtime-advice', isAuthenticated, async (req: any, res) => {
+    try {
+      const recommendations = await aiCoachService.generateRealtimeAdvice(req.body);
+      res.json(recommendations);
+    } catch (error: any) {
+      console.error("Error generating realtime advice:", error);
+      res.status(500).json({ error: "Failed to generate coaching advice" });
+    }
+  });
+
+  app.post('/api/ai-coach/session-analysis', isAuthenticated, async (req: any, res) => {
+    try {
+      const analysis = await aiCoachService.generateSessionAnalysis(req.body);
+      res.json(analysis);
+    } catch (error: any) {
+      console.error("Error generating session analysis:", error);
+      res.status(500).json({ error: "Failed to generate session analysis" });
+    }
+  });
+
+  app.post('/api/ai-coach/practice-plan', isAuthenticated, async (req: any, res) => {
+    try {
+      const practicePlan = await aiCoachService.generatePracticePlan(
+        req.body.playerProfile,
+        req.body.recentPerformance
+      );
+      res.json(practicePlan);
+    } catch (error: any) {
+      console.error("Error generating practice plan:", error);
+      res.status(500).json({ error: "Failed to generate practice plan" });
     }
   });
 

@@ -37,6 +37,18 @@ export default function Home() {
         return <ProShop />;
       case "ball-tracer":
         return <BallTracer />;
+      case "ai-coach":
+        window.location.href = '/ai-coach';
+        return null;
+      case "weather-sim":
+        window.location.href = '/weather-sim';
+        return null;
+      case "multiplayer":
+        window.location.href = '/multiplayer';
+        return null;
+      case "biomechanics":
+        window.location.href = '/biomechanics';
+        return null;
       case "settings":
         return <Settings />;
       default:

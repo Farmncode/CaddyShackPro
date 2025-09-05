@@ -34,6 +34,10 @@ import SystemDashboard from "@/pages/SystemDashboard";
 import OnCourseOrdering from "@/pages/on-course-ordering";
 import VirtualGolf from "@/pages/virtual-golf";
 import ARGolf from "@/pages/ar-golf";
+import AICoach from "@/pages/ai-coach";
+import WeatherSimulation from "@/pages/weather-sim";
+import MultiplayerGolf from "@/pages/multiplayer-golf";
+import BiomechanicsAnalysis from "@/pages/biomechanics";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -72,6 +76,10 @@ function Router() {
           <Route path="/on-course-ordering" component={OnCourseOrdering} />
           <Route path="/virtual-golf" component={VirtualGolf} />
           <Route path="/ar-golf" component={ARGolf} />
+          <Route path="/ai-coach" component={AICoach} />
+          <Route path="/weather-sim" component={WeatherSimulation} />
+          <Route path="/multiplayer" component={MultiplayerGolf} />
+          <Route path="/biomechanics" component={BiomechanicsAnalysis} />
           <Route path="/adm-dashboard" component={ADMDashboard} />
           <Route path="/system-dashboard" component={SystemDashboard} />
           <Route component={NotFound} />

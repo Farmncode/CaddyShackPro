@@ -20,6 +20,10 @@ export default function HamburgerMenu({ activeTab, onTabChange }: HamburgerMenuP
     { id: "course-gps", icon: "fas fa-map-pin", label: "Course GPS" },
     { id: "music", icon: "fas fa-music", label: "YouTube Music" },
     { id: "shop", icon: "fas fa-shopping-bag", label: "Pro Shop" },
+    { id: "ai-coach", icon: "fas fa-graduation-cap", label: "AI Coach" },
+    { id: "weather-sim", icon: "fas fa-cloud-sun", label: "Weather Sim" },
+    { id: "multiplayer", icon: "fas fa-users", label: "Multiplayer" },
+    { id: "biomechanics", icon: "fas fa-running", label: "Biomechanics" },
     { id: "settings", icon: "fas fa-cog", label: "Settings" },
   ];
 
