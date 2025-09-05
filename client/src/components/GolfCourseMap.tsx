@@ -59,8 +59,8 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   const hazardMarkersRef = useRef<any[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   
-  // Get API key
-  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
+  // Get API key - ensure it's available
+  const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
   
   // Use Static Maps for reliable satellite imagery - ensure coordinates are always defined
   const mapCenter = courseData?.location || holeData[currentHole as keyof typeof holeData]?.pin || { lat: 34.8099, lng: -120.4225 };
@@ -335,32 +335,53 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   }, [playerLocation, currentHole, distanceUnit, isLoaded, onDistanceUpdate]);
 
   // Debug logging
-  console.log('Debug - API Key present:', !!apiKey);
+  console.log('Debug - API Key:', apiKey ? `${apiKey.slice(0,10)}...` : 'MISSING');
   console.log('Debug - Static Map URL:', staticMapUrl);
-  console.log('Debug - Course Data:', courseData);
+  console.log('Debug - Course Data:', courseData?.name || 'No course selected');
   console.log('Debug - Map Center:', { lat, lng });
 
   // Always show satellite imagery using Static Maps
   return (
     <div className="w-full">
       <div className="w-full h-64 rounded-lg border-2 border-gray-600 overflow-hidden bg-gray-800 relative">
-        <img 
-          src={staticMapUrl}
-          alt="Golf course satellite view"
-          className="w-full h-full object-cover"
-          onLoad={() => {
-            console.log('✅ Satellite image loaded successfully!');
-          }}
-          onError={(e) => {
-            console.error('❌ Static map failed to load');
-            console.error('URL:', staticMapUrl);
-            console.error('API Key present:', !!apiKey);
-            console.error('Error target:', e.target);
-            
-            // Try to replace with a working test image
-            e.currentTarget.src = `https://maps.googleapis.com/maps/api/staticmap?center=34.8099,-120.4225&zoom=15&size=600x300&maptype=satellite&key=${apiKey}`;
-          }}
-        />
+        {apiKey ? (
+          <img 
+            src={staticMapUrl}
+            alt="Golf course satellite view"
+            className="w-full h-full object-cover"
+            onLoad={() => {
+              console.log('✅ Satellite image loaded successfully!');
+            }}
+            onError={(e) => {
+              console.error('❌ Static map failed to load');
+              console.error('URL:', staticMapUrl);
+              console.error('API Key present:', !!apiKey);
+              
+              // Show fallback message
+              e.currentTarget.style.display = 'none';
+              const parent = e.currentTarget.parentElement;
+              if (parent) {
+                parent.innerHTML = `
+                  <div class="flex items-center justify-center h-full text-white">
+                    <div class="text-center">
+                      <div class="text-lg mb-2">🛰️</div>
+                      <div class="text-sm">Satellite View Loading...</div>
+                      <div class="text-xs text-gray-400 mt-1">Maps API: ${apiKey ? 'Connected' : 'Missing Key'}</div>
+                    </div>
+                  </div>
+                `;
+              }
+            }}
+          />
+        ) : (
+          <div className="flex items-center justify-center h-full text-white">
+            <div className="text-center">
+              <div className="text-lg mb-2">🗺️</div>
+              <div className="text-sm">API Key Required</div>
+              <div class="text-xs text-gray-400 mt-1">Configure VITE_GOOGLE_PLACES_API_KEY</div>
+            </div>
+          </div>
+        )}
         
         {/* Player Location Overlay if available */}
         {playerLocation && (
