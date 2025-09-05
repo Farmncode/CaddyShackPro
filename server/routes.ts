@@ -16,8 +16,18 @@ import {
 } from "@shared/schema";
 import { ElevenLabsService } from "./elevenlabs";
 import { stripeService } from "./stripe";
+import { adm } from "./adm/core";
+import { admTelemetryMiddleware, admErrorMiddleware, admHealthMiddleware, admDashboardRoutes } from "./adm/middleware";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Start ADM (AI Debugging Machine) for autonomous monitoring
+  console.log('🤖 Starting AI Debugging Machine...');
+  await adm.start();
+  
+  // ADM middleware - add early for comprehensive monitoring
+  app.use(admTelemetryMiddleware());
+  app.use(admHealthMiddleware());
+  
   // Auth middleware
   await setupAuth(app);
 
@@ -870,6 +880,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to create payment intent" });
     }
   });
+
+  // ADM Dashboard routes for monitoring
+  admDashboardRoutes(app);
+
+  // ADM error middleware - add last to catch all errors
+  app.use(admErrorMiddleware());
 
   const httpServer = createServer(app);
   return httpServer;

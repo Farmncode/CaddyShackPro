@@ -29,14 +29,18 @@ import BecomeCaddy from "@/pages/become-caddy";
 import WhosPlaying from "@/pages/whos-playing";
 import CourseManagement from "@/pages/course-management";
 import LiveGPSCaddy from "@/pages/live-gps-caddy";
+import ADMDashboard from "@/pages/ADMDashboard";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
   return (
     <Switch>
-      {isLoading || !isAuthenticated ? (
-        <Route path="/" component={Landing} />
+      {!isAuthenticated ? (
+        <>
+          <Route path="/" component={Landing} />
+          <Route component={Landing} />
+        </>
       ) : (
         <>
           <Route path="/" component={GolfFeed} />
@@ -61,9 +65,10 @@ function Router() {
           <Route path="/whos-playing" component={WhosPlaying} />
           <Route path="/course-management" component={CourseManagement} />
           <Route path="/live-gps-caddy" component={LiveGPSCaddy} />
+          <Route path="/adm-dashboard" component={ADMDashboard} />
+          <Route component={NotFound} />
         </>
       )}
-      <Route component={NotFound} />
     </Switch>
   );
 }
