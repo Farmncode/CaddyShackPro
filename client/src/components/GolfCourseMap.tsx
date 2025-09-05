@@ -64,17 +64,52 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
   // Get API key - ensure it's available
   const apiKey = import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
   
-  // Use selected course location for satellite imagery
-  const currentHoleData = holeData[selectedHole as keyof typeof holeData];
-  const mapCenter = courseData?.location || currentHoleData?.pin || { lat: 34.8099, lng: -120.4225 };
+  // Calculate hole-specific locations based on course center
+  const generateHoleLocation = (holeNumber: number, courseCenter: { lat: number; lng: number }) => {
+    if (!courseCenter.lat || !courseCenter.lng) return courseCenter;
+    
+    // Create realistic hole positions spread across the golf course
+    // This simulates how holes are distributed across a real 18-hole layout
+    const holeOffsets = {
+      1: { latOffset: 0.002, lngOffset: 0.001 },      // Front 9 - closer to clubhouse
+      2: { latOffset: 0.003, lngOffset: 0.002 },
+      3: { latOffset: 0.001, lngOffset: 0.003 },
+      4: { latOffset: -0.001, lngOffset: 0.004 },
+      5: { latOffset: -0.002, lngOffset: 0.003 },
+      6: { latOffset: -0.003, lngOffset: 0.001 },
+      7: { latOffset: -0.002, lngOffset: -0.001 },
+      8: { latOffset: -0.001, lngOffset: -0.003 },
+      9: { latOffset: 0.001, lngOffset: -0.002 },      // Returning towards clubhouse
+      10: { latOffset: 0.003, lngOffset: -0.001 },     // Back 9 - farther from clubhouse
+      11: { latOffset: 0.004, lngOffset: 0.001 },
+      12: { latOffset: 0.005, lngOffset: 0.003 },
+      13: { latOffset: 0.003, lngOffset: 0.005 },
+      14: { latOffset: 0.001, lngOffset: 0.006 },
+      15: { latOffset: -0.001, lngOffset: 0.005 },
+      16: { latOffset: -0.003, lngOffset: 0.003 },
+      17: { latOffset: -0.004, lngOffset: 0.001 },
+      18: { latOffset: -0.002, lngOffset: -0.001 }     // Finishing near clubhouse
+    };
+    
+    const offset = holeOffsets[holeNumber as keyof typeof holeOffsets] || { latOffset: 0, lngOffset: 0 };
+    
+    return {
+      lat: courseCenter.lat + offset.latOffset,
+      lng: courseCenter.lng + offset.lngOffset
+    };
+  };
   
-  // For selected course, use course location; for specific hole, use hole pin location
-  const lat = courseData ? courseData.location?.lat || mapCenter?.lat || 34.8099 : currentHoleData?.pin.lat || 34.8099;
-  const lng = courseData ? courseData.location?.lng || mapCenter?.lng || -120.4225 : currentHoleData?.pin.lng || -120.4225;
+  // Use course data and selected hole to determine map center
+  const baseCourseLocation = courseData?.location || { lat: 34.8099, lng: -120.4225 };
+  const holeLocation = generateHoleLocation(selectedHole, baseCourseLocation);
   
-  // Dynamic sizing based on fullscreen mode
+  const lat = holeLocation.lat;
+  const lng = holeLocation.lng;
+  
+  // Dynamic sizing and zoom based on fullscreen mode and whether specific hole is selected
   const mapSize = isFullScreen ? '800x600' : '600x300';
-  const zoomLevel = isFullScreen ? 18 : (courseData ? 16 : 17);
+  // Higher zoom for individual holes to show specific fairways, greens, and hazards
+  const zoomLevel = isFullScreen ? 19 : 18;
   const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=${zoomLevel}&size=${mapSize}&maptype=satellite&key=${apiKey}`;
   
   // Generate comprehensive hole statistics
@@ -488,12 +523,15 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
               
               {/* Additional Hole Info */}
               <div className="pt-2 border-t border-gray-700">
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="space-y-1 text-xs">
                   <div className="text-gray-400">
-                    📍 Hole Location: Pin positioned at {lat.toFixed(4)}, {lng.toFixed(4)}
+                    📍 Viewing: Hole {selectedHole} satellite imagery
                   </div>
                   <div className="text-gray-400">
-                    🎯 Target: Aim for center of green
+                    🛰️ Location: {lat.toFixed(6)}, {lng.toFixed(6)}
+                  </div>
+                  <div className="text-blue-400">
+                    💡 Click other hole numbers to see their satellite views
                   </div>
                 </div>
               </div>
