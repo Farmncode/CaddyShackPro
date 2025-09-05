@@ -18,15 +18,24 @@ import { ElevenLabsService } from "./elevenlabs";
 import { stripeService } from "./stripe";
 import { adm } from "./adm/core";
 import { admTelemetryMiddleware, admErrorMiddleware, admHealthMiddleware, admDashboardRoutes } from "./adm/middleware";
+import { api } from "./api/core";
+import { apiMetricsMiddleware, apiDashboardRoutes } from "./api/middleware";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Start ADM (AI Debugging Machine) for autonomous monitoring
   console.log('🤖 Starting AI Debugging Machine...');
   await adm.start();
   
+  // Start API (AI Product Improver) for continuous optimization
+  console.log('🚀 Starting AI Product Improver...');
+  await api.start();
+  
   // ADM middleware - add early for comprehensive monitoring
   app.use(admTelemetryMiddleware());
   app.use(admHealthMiddleware());
+  
+  // API middleware - track product metrics
+  app.use(apiMetricsMiddleware());
   
   // Auth middleware
   await setupAuth(app);
@@ -883,6 +892,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ADM Dashboard routes for monitoring
   admDashboardRoutes(app);
+  
+  // API Dashboard routes for product improvement monitoring
+  apiDashboardRoutes(app);
 
   // ADM error middleware - add last to catch all errors
   app.use(admErrorMiddleware());

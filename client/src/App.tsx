@@ -30,6 +30,7 @@ import WhosPlaying from "@/pages/whos-playing";
 import CourseManagement from "@/pages/course-management";
 import LiveGPSCaddy from "@/pages/live-gps-caddy";
 import ADMDashboard from "@/pages/ADMDashboard";
+import SystemDashboard from "@/pages/SystemDashboard";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -66,6 +67,7 @@ function Router() {
           <Route path="/course-management" component={CourseManagement} />
           <Route path="/live-gps-caddy" component={LiveGPSCaddy} />
           <Route path="/adm-dashboard" component={ADMDashboard} />
+          <Route path="/system-dashboard" component={SystemDashboard} />
           <Route component={NotFound} />
         </>
       )}
