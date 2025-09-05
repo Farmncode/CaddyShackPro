@@ -334,6 +334,12 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
 
   }, [playerLocation, currentHole, distanceUnit, isLoaded, onDistanceUpdate]);
 
+  // Debug logging
+  console.log('Debug - API Key present:', !!apiKey);
+  console.log('Debug - Static Map URL:', staticMapUrl);
+  console.log('Debug - Course Data:', courseData);
+  console.log('Debug - Map Center:', { lat, lng });
+
   // Always show satellite imagery using Static Maps
   return (
     <div className="w-full">
@@ -342,10 +348,17 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
           src={staticMapUrl}
           alt="Golf course satellite view"
           className="w-full h-full object-cover"
-          onLoad={() => console.log('Satellite image loaded successfully')}
+          onLoad={() => {
+            console.log('✅ Satellite image loaded successfully!');
+          }}
           onError={(e) => {
-            console.error('Static map failed to load:', staticMapUrl);
+            console.error('❌ Static map failed to load');
+            console.error('URL:', staticMapUrl);
             console.error('API Key present:', !!apiKey);
+            console.error('Error target:', e.target);
+            
+            // Try to replace with a working test image
+            e.currentTarget.src = `https://maps.googleapis.com/maps/api/staticmap?center=34.8099,-120.4225&zoom=15&size=600x300&maptype=satellite&key=${apiKey}`;
           }}
         />
         
