@@ -1,0 +1,289 @@
+import { useEffect, useRef, useState } from 'react';
+
+interface GolfCourseMapProps {
+  playerLocation?: { lat: number; lng: number };
+  currentHole: number;
+  onDistanceUpdate?: (distance: number) => void;
+  distanceUnit: 'yards' | 'meters';
+}
+
+// Golf course hole data with hazards and pin positions
+const holeData = {
+  1: {
+    pin: { lat: 34.8099, lng: -120.4225 },
+    tee: { lat: 34.8085, lng: -120.4210 },
+    par: 4,
+    yardage: 385,
+    hazards: [
+      { lat: 34.8092, lng: -120.4218, type: 'water' },
+      { lat: 34.8095, lng: -120.4222, type: 'bunker' }
+    ]
+  },
+  2: {
+    pin: { lat: 34.8105, lng: -120.4230 },
+    tee: { lat: 34.8090, lng: -120.4215 },
+    par: 3,
+    yardage: 165,
+    hazards: [
+      { lat: 34.8098, lng: -120.4225, type: 'bunker' },
+      { lat: 34.8102, lng: -120.4228, type: 'bunker' }
+    ]
+  },
+  3: {
+    pin: { lat: 34.8110, lng: -120.4235 },
+    tee: { lat: 34.8095, lng: -120.4220 },
+    par: 5,
+    yardage: 520,
+    hazards: [
+      { lat: 34.8105, lng: -120.4230, type: 'water' },
+      { lat: 34.8107, lng: -120.4232, type: 'bunker' }
+    ]
+  }
+};
+
+declare global {
+  interface Window {
+    google: any;
+    initMap: () => void;
+  }
+}
+
+export default function GolfCourseMap({ playerLocation, currentHole, onDistanceUpdate, distanceUnit }: GolfCourseMapProps) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const playerMarkerRef = useRef<any>(null);
+  const pinMarkerRef = useRef<any>(null);
+  const distanceLineRef = useRef<any>(null);
+  const hazardMarkersRef = useRef<any[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  // Load Google Maps JavaScript API
+  useEffect(() => {
+    const loadGoogleMaps = () => {
+      if (window.google) {
+        setIsLoaded(true);
+        return;
+      }
+
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.VITE_GOOGLE_PLACES_API_KEY || 'YOUR_API_KEY'}&libraries=geometry`;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => setIsLoaded(true);
+      script.onerror = () => console.error('Failed to load Google Maps API');
+      document.head.appendChild(script);
+    };
+
+    loadGoogleMaps();
+  }, []);
+
+  // Initialize map when loaded
+  useEffect(() => {
+    if (!isLoaded || !mapRef.current) return;
+
+    const hole = holeData[currentHole as keyof typeof holeData];
+    if (!hole) return;
+
+    // Initialize map centered on current hole
+    mapInstanceRef.current = new window.google.maps.Map(mapRef.current, {
+      center: hole.pin,
+      zoom: 17,
+      mapTypeId: 'satellite',
+      disableDefaultUI: false,
+      zoomControl: true,
+      mapTypeControl: true,
+      streetViewControl: false,
+      fullscreenControl: false,
+      styles: [
+        {
+          featureType: 'poi',
+          elementType: 'labels',
+          stylers: [{ visibility: 'off' }]
+        }
+      ]
+    });
+
+    // Add pin marker
+    pinMarkerRef.current = new window.google.maps.Marker({
+      position: hole.pin,
+      map: mapInstanceRef.current,
+      title: `Hole ${currentHole} Pin`,
+      icon: {
+        path: window.google.maps.SymbolPath.CIRCLE,
+        fillColor: '#ff0000',
+        fillOpacity: 1,
+        strokeColor: '#ffffff',
+        strokeWeight: 2,
+        scale: 8
+      }
+    });
+
+    // Add tee marker
+    new window.google.maps.Marker({
+      position: hole.tee,
+      map: mapInstanceRef.current,
+      title: `Hole ${currentHole} Tee`,
+      icon: {
+        path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+        fillColor: '#4CAF50',
+        fillOpacity: 1,
+        strokeColor: '#ffffff',
+        strokeWeight: 2,
+        scale: 6,
+        rotation: 0
+      }
+    });
+
+    // Add hazard markers
+    hazardMarkersRef.current = hole.hazards.map(hazard => {
+      const color = hazard.type === 'water' ? '#2196F3' : '#FFC107';
+      return new window.google.maps.Marker({
+        position: { lat: hazard.lat, lng: hazard.lng },
+        map: mapInstanceRef.current,
+        title: `${hazard.type === 'water' ? 'Water Hazard' : 'Sand Bunker'}`,
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          fillColor: color,
+          fillOpacity: 0.8,
+          strokeColor: '#ffffff',
+          strokeWeight: 2,
+          scale: 5
+        }
+      });
+    });
+
+    // Add hole info window
+    const infoWindow = new window.google.maps.InfoWindow({
+      content: `
+        <div style="padding: 8px; font-family: Arial, sans-serif;">
+          <h3 style="margin: 0 0 8px 0; color: #333;">Hole ${currentHole}</h3>
+          <p style="margin: 2px 0; color: #666;"><strong>Par:</strong> ${hole.par}</p>
+          <p style="margin: 2px 0; color: #666;"><strong>Yardage:</strong> ${hole.yardage}</p>
+          <p style="margin: 2px 0; color: #666;"><strong>Hazards:</strong> ${hole.hazards.length} marked</p>
+        </div>
+      `,
+      position: hole.pin
+    });
+
+    pinMarkerRef.current.addListener('click', () => {
+      infoWindow.open(mapInstanceRef.current);
+    });
+
+  }, [isLoaded, currentHole]);
+
+  // Update player position
+  useEffect(() => {
+    if (!isLoaded || !mapInstanceRef.current || !playerLocation) return;
+
+    // Remove previous player marker
+    if (playerMarkerRef.current) {
+      playerMarkerRef.current.setMap(null);
+    }
+
+    // Remove previous distance line
+    if (distanceLineRef.current) {
+      distanceLineRef.current.setMap(null);
+    }
+
+    // Add player marker
+    playerMarkerRef.current = new window.google.maps.Marker({
+      position: playerLocation,
+      map: mapInstanceRef.current,
+      title: 'Your Location',
+      icon: {
+        path: window.google.maps.SymbolPath.CIRCLE,
+        fillColor: '#4CAF50',
+        fillOpacity: 1,
+        strokeColor: '#ffffff',
+        strokeWeight: 3,
+        scale: 10
+      },
+      animation: window.google.maps.Animation.BOUNCE
+    });
+
+    // Calculate and draw distance line to pin
+    const hole = holeData[currentHole as keyof typeof holeData];
+    if (hole) {
+      // Draw line from player to pin
+      distanceLineRef.current = new window.google.maps.Polyline({
+        path: [playerLocation, hole.pin],
+        geodesic: true,
+        strokeColor: '#FF0000',
+        strokeOpacity: 0.8,
+        strokeWeight: 2,
+        map: mapInstanceRef.current
+      });
+
+      // Calculate distance
+      const distance = window.google.maps.geometry.spherical.computeDistanceBetween(
+        new window.google.maps.LatLng(playerLocation.lat, playerLocation.lng),
+        new window.google.maps.LatLng(hole.pin.lat, hole.pin.lng)
+      );
+
+      // Convert to yards if needed
+      const finalDistance = distanceUnit === 'yards' ? distance * 1.09361 : distance;
+      
+      if (onDistanceUpdate) {
+        onDistanceUpdate(Math.round(finalDistance));
+      }
+
+      // Add distance label
+      const midpoint = {
+        lat: (playerLocation.lat + hole.pin.lat) / 2,
+        lng: (playerLocation.lng + hole.pin.lng) / 2
+      };
+
+      new window.google.maps.InfoWindow({
+        position: midpoint,
+        content: `
+          <div style="padding: 4px 8px; font-weight: bold; color: #333; text-align: center;">
+            ${Math.round(finalDistance)} ${distanceUnit === 'yards' ? 'yds' : 'm'}
+          </div>
+        `,
+        disableAutoPan: true
+      }).open(mapInstanceRef.current);
+    }
+
+  }, [playerLocation, currentHole, distanceUnit, isLoaded, onDistanceUpdate]);
+
+  if (!isLoaded) {
+    return (
+      <div className="w-full h-64 bg-gray-800 rounded-lg flex items-center justify-center">
+        <div className="text-white">Loading golf course map...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full">
+      <div 
+        ref={mapRef} 
+        className="w-full h-64 rounded-lg border-2 border-gray-600"
+        style={{ minHeight: '300px' }}
+      />
+      
+      {/* Map Legend */}
+      <div className="mt-3 bg-gray-800 rounded-lg p-3">
+        <div className="text-white text-sm font-semibold mb-2">Map Legend</div>
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="flex items-center space-x-2">
+            <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+            <span className="text-gray-300">Pin Position</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+            <span className="text-gray-300">Your Location</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+            <span className="text-gray-300">Water Hazard</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+            <span className="text-gray-300">Sand Bunker</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
