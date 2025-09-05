@@ -300,7 +300,7 @@ export default function SystemDashboard() {
 
         <TabsContent value="debugging" className="space-y-4">
           {/* Active Issues */}
-          {admStatus.activeIssues.length > 0 && (
+          {(admStatus.activeIssues?.length || 0) > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center">
@@ -310,7 +310,7 @@ export default function SystemDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {admStatus.activeIssues.map((issue) => (
+                  {(admStatus.activeIssues || []).map((issue) => (
                     <div key={issue.id} className="flex items-center justify-between p-3 border rounded-lg">
                       <div className="space-y-1">
                         <div className="flex items-center space-x-2">
@@ -337,9 +337,9 @@ export default function SystemDashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {admStatus.appliedFixes.length > 0 ? (
+              {(admStatus.appliedFixes?.length || 0) > 0 ? (
                 <div className="space-y-3">
-                  {admStatus.appliedFixes.map((fix) => (
+                  {(admStatus.appliedFixes || []).map((fix) => (
                     <div key={fix.id} className="flex items-center justify-between p-3 border rounded-lg">
                       <div className="space-y-1">
                         <div className="flex items-center space-x-2">
@@ -368,9 +368,9 @@ export default function SystemDashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {apiStatus.activeOpportunities.length > 0 ? (
+              {(apiStatus.activeOpportunities?.length || 0) > 0 ? (
                 <div className="space-y-3">
-                  {apiStatus.activeOpportunities.map((opportunity) => (
+                  {(apiStatus.activeOpportunities || []).map((opportunity) => (
                     <div key={opportunity.id} className="p-3 border rounded-lg">
                       <div className="flex items-start justify-between mb-2">
                         <Badge className={getOpportunityColor(opportunity.area)}>
@@ -399,9 +399,9 @@ export default function SystemDashboard() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              {apiStatus.activeImprovements.length > 0 ? (
+              {(apiStatus.activeImprovements?.length || 0) > 0 ? (
                 <div className="space-y-3">
-                  {apiStatus.activeImprovements.map((improvement) => (
+                  {(apiStatus.activeImprovements || []).map((improvement) => (
                     <div key={improvement.id} className="flex items-center justify-between p-3 border rounded-lg">
                       <div className="space-y-1">
                         <h4 className="font-medium">{improvement.title}</h4>
@@ -432,7 +432,7 @@ export default function SystemDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {health.checks.map((check) => (
+                  {(health?.checks || []).map((check) => (
                     <div key={check.name} className="flex items-center justify-between p-3 border rounded-lg">
                       <div className="space-y-1">
                         <h4 className="font-medium capitalize">{check.name.replace('_', ' ')}</h4>
