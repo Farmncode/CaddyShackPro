@@ -5,6 +5,7 @@ interface GolfCourseMapProps {
   currentHole: number;
   onDistanceUpdate?: (distance: number) => void;
   distanceUnit: 'yards' | 'meters';
+  courseData?: any;
 }
 
 // Golf course hole data with hazards and pin positions
@@ -48,7 +49,7 @@ declare global {
   }
 }
 
-export default function GolfCourseMap({ playerLocation, currentHole, onDistanceUpdate, distanceUnit }: GolfCourseMapProps) {
+export default function GolfCourseMap({ playerLocation, currentHole, onDistanceUpdate, distanceUnit, courseData }: GolfCourseMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<any>(null);
   const playerMarkerRef = useRef<any>(null);
@@ -84,10 +85,13 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
     const hole = holeData[currentHole as keyof typeof holeData];
     if (!hole) return;
 
-    // Initialize map centered on current hole
+    // Use course location if available, otherwise default hole data
+    const mapCenter = courseData ? courseData.location : hole.pin;
+    
+    // Initialize map centered on course or current hole
     mapInstanceRef.current = new window.google.maps.Map(mapRef.current, {
-      center: hole.pin,
-      zoom: 17,
+      center: mapCenter,
+      zoom: courseData ? 15 : 17, // Wider view for real courses
       mapTypeId: 'satellite',
       disableDefaultUI: false,
       zoomControl: true,
@@ -102,6 +106,40 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
         }
       ]
     });
+
+    // Add course info window if we have real course data
+    if (courseData) {
+      const courseInfoWindow = new window.google.maps.InfoWindow({
+        content: `
+          <div style="padding: 12px; font-family: Arial, sans-serif; max-width: 200px;">
+            <h3 style="margin: 0 0 8px 0; color: #333; font-size: 16px;">${courseData.name}</h3>
+            <p style="margin: 4px 0; color: #666; font-size: 12px;">${courseData.address}</p>
+            ${courseData.rating ? `<p style="margin: 4px 0; color: #666; font-size: 12px;"><strong>Rating:</strong> ⭐ ${courseData.rating}</p>` : ''}
+            ${courseData.phone ? `<p style="margin: 4px 0; color: #666; font-size: 12px;"><strong>Phone:</strong> ${courseData.phone}</p>` : ''}
+          </div>
+        `,
+        position: mapCenter
+      });
+
+      // Add course marker
+      const courseMarker = new window.google.maps.Marker({
+        position: mapCenter,
+        map: mapInstanceRef.current,
+        title: courseData.name,
+        icon: {
+          path: window.google.maps.SymbolPath.CIRCLE,
+          fillColor: '#4CAF50',
+          fillOpacity: 0.8,
+          strokeColor: '#2E7D32',
+          strokeWeight: 3,
+          scale: 12
+        }
+      });
+
+      courseMarker.addListener('click', () => {
+        courseInfoWindow.open(mapInstanceRef.current);
+      });
+    }
 
     // Add pin marker
     pinMarkerRef.current = new window.google.maps.Marker({

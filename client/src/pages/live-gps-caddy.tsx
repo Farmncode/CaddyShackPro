@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, MapPin, Target, Wind, Thermometer, Compass, Zap, Brain, Navigation, Play, Square, RefreshCw, Map } from 'lucide-react';
+import { ArrowLeft, MapPin, Target, Wind, Thermometer, Compass, Zap, Brain, Navigation, Play, Square, RefreshCw, Map, Search } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import GolfCourseMap from '@/components/GolfCourseMap';
+import CourseSelector from '@/components/CourseSelector';
 
 export default function LiveGPSCaddy() {
   const { isAuthenticated } = useAuth();
@@ -18,6 +19,8 @@ export default function LiveGPSCaddy() {
   const [elevation, setElevation] = useState<number | null>(null);
   const [lastUpdate, setLastUpdate] = useState<string>('');
   const [showMap, setShowMap] = useState(false);
+  const [showCourseSelector, setShowCourseSelector] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState<any>(null);
   const watchId = useRef<number | null>(null);
 
   // Golf course pin locations (example data - would come from course database)
@@ -337,26 +340,53 @@ export default function LiveGPSCaddy() {
           </div>
         )}
 
-        {/* Course Map Toggle */}
+        {/* Course Selection */}
         <div className="mb-4">
           <button
-            onClick={() => setShowMap(!showMap)}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-xl flex items-center justify-center space-x-2"
-            data-testid="button-toggle-map"
+            onClick={() => setShowCourseSelector(!showCourseSelector)}
+            className="w-full bg-green-600 hover:bg-green-700 text-white p-3 rounded-xl flex items-center justify-center space-x-2 mb-3"
+            data-testid="button-select-course"
           >
-            <Map className="h-5 w-5" />
-            <span>{showMap ? 'Hide Course Map' : 'Show Course Map'}</span>
+            <Search className="h-5 w-5" />
+            <span>{selectedCourse ? `${selectedCourse.name}` : 'Select Golf Course'}</span>
           </button>
+          
+          {showCourseSelector && (
+            <CourseSelector
+              onCourseSelect={(course) => {
+                setSelectedCourse(course);
+                setShowCourseSelector(false);
+                // Reset to hole 1 for new course
+                setCurrentHole(1);
+              }}
+              selectedCourse={selectedCourse}
+            />
+          )}
         </div>
 
+        {/* Course Map Toggle */}
+        {selectedCourse && (
+          <div className="mb-4">
+            <button
+              onClick={() => setShowMap(!showMap)}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-xl flex items-center justify-center space-x-2"
+              data-testid="button-toggle-map"
+            >
+              <Map className="h-5 w-5" />
+              <span>{showMap ? 'Hide Course Map' : 'Show Course Map'}</span>
+            </button>
+          </div>
+        )}
+
         {/* Golf Course Map */}
-        {showMap && (
+        {showMap && selectedCourse && (
           <div className="mb-4">
             <GolfCourseMap
               playerLocation={location}
               currentHole={currentHole}
               onDistanceUpdate={(distance) => setPinDistance(distance)}
               distanceUnit={distanceUnit}
+              courseData={selectedCourse}
             />
           </div>
         )}

@@ -225,11 +225,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Golf courses routes with real GPS integration
   app.get('/api/courses', async (req, res) => {
     try {
-      const { latitude, longitude, radius } = req.query;
+      const { latitude, longitude, radius, search, state, city } = req.query;
       
-      // If location provided, fetch from Google Places API
+      const googlePlacesService = new GooglePlacesService();
+      
       if (latitude && longitude) {
-        const googlePlacesService = new GooglePlacesService();
+        // Location-based search
         const lat = parseFloat(latitude as string);
         const lng = parseFloat(longitude as string);
         const searchRadius = radius ? parseInt(radius as string) * 1000 : 25000; // Convert km to meters
@@ -240,6 +241,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log(`Returning ${courses.length} courses from Google Places API`);
         res.json(courses);
+      } else if (search || state || city) {
+        // Text-based search across entire US
+        let searchQuery = 'golf course ';
+        if (search) searchQuery += search + ' ';
+        if (city) searchQuery += city + ' ';
+        if (state) searchQuery += state + ' ';
+        searchQuery += 'United States';
+        
+        console.log(`Searching for golf courses with query: ${searchQuery}`);
+        
+        const courses = await googlePlacesService.searchGolfCoursesByText(searchQuery);
+        
+        console.log(`Returning ${courses.length} courses from text search`);
+        res.json(courses);
       } else {
         // Fallback to database courses
         const courses = await storage.getGolfCourses();
@@ -248,6 +263,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching courses:", error);
       res.status(500).json({ message: "Failed to fetch courses" });
+    }
+  });
+
+  // Get detailed course information including holes
+  app.get('/api/courses/:courseId', async (req, res) => {
+    try {
+      const { courseId } = req.params;
+      const googlePlacesService = new GooglePlacesService();
+      
+      // Get course details from Google Places
+      const courseDetails = await googlePlacesService.getCourseDetails(courseId);
+      
+      // Generate hole information (in a real app, this would come from course databases)
+      const holes = Array.from({ length: 18 }, (_, i) => {
+        const holeNum = i + 1;
+        const par = holeNum % 3 === 0 ? 5 : holeNum % 4 === 0 ? 3 : 4;
+        const baseYardage = par === 3 ? 150 : par === 4 ? 350 : 500;
+        const variation = Math.floor(Math.random() * 100) - 50;
+        
+        return {
+          number: holeNum,
+          par: par,
+          yardage: baseYardage + variation,
+          handicap: holeNum,
+          teeLocation: {
+            lat: courseDetails.location.lat + (Math.random() - 0.5) * 0.01,
+            lng: courseDetails.location.lng + (Math.random() - 0.5) * 0.01
+          },
+          pinLocation: {
+            lat: courseDetails.location.lat + (Math.random() - 0.5) * 0.01,
+            lng: courseDetails.location.lng + (Math.random() - 0.5) * 0.01
+          },
+          hazards: []
+        };
+      });
+      
+      res.json({
+        ...courseDetails,
+        holes
+      });
+    } catch (error) {
+      console.error("Error fetching course details:", error);
+      res.status(500).json({ message: "Failed to fetch course details" });
+    }
+  });
+
+  // Search courses across entire United States
+  app.get('/api/courses/search/nationwide', async (req, res) => {
+    try {
+      const { query } = req.query;
+      const googlePlacesService = new GooglePlacesService();
+      
+      if (!query) {
+        return res.status(400).json({ message: "Search query required" });
+      }
+      
+      const searchQuery = `${query} golf course United States`;
+      console.log(`Nationwide course search: ${searchQuery}`);
+      
+      const courses = await googlePlacesService.searchGolfCoursesByText(searchQuery);
+      
+      res.json(courses);
+    } catch (error) {
+      console.error("Error in nationwide course search:", error);
+      res.status(500).json({ message: "Failed to search courses nationwide" });
     }
   });
 

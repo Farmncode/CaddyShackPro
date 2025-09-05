@@ -146,6 +146,68 @@ export class GooglePlacesService {
     return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=${maxWidth}&photo_reference=${photoReference}&key=${this.apiKey}`;
   }
 
+  async searchGolfCoursesByText(query: string): Promise<GooglePlacesCourse[]> {
+    try {
+      console.log(`Text searching for golf courses: ${query}`);
+      
+      const response = await client.textSearch({
+        params: {
+          query: query,
+          type: 'golf_course',
+          key: this.apiKey,
+        },
+      });
+
+      if (response.data.status !== 'OK' && response.data.status !== 'ZERO_RESULTS') {
+        console.error('Google Places Text Search API error:', response.data.status);
+        return [];
+      }
+
+      console.log(`Found ${response.data.results.length} golf courses from text search`);
+      return response.data.results.filter(place => 
+        place.business_status === 'OPERATIONAL' &&
+        (place.types.includes('golf_course') || 
+         place.name.toLowerCase().includes('golf') ||
+         place.name.toLowerCase().includes('country club'))
+      );
+    } catch (error) {
+      console.error('Error searching golf courses by text:', error);
+      return [];
+    }
+  }
+
+  // Method to get course details for GPS mapping
+  async getCourseDetails(placeId: string): Promise<any> {
+    try {
+      const details = await this.getPlaceDetails(placeId);
+      if (!details) return null;
+
+      return {
+        id: placeId,
+        name: details.name,
+        address: details.formatted_address,
+        location: {
+          lat: details.geometry.location.lat,
+          lng: details.geometry.location.lng
+        },
+        rating: details.rating || 0,
+        phone: details.formatted_phone_number,
+        website: details.website,
+        openingHours: details.opening_hours,
+        photoUrl: details.photos?.[0] ? this.getPhotoUrl(details.photos[0].photo_reference, 800) : null
+      };
+    } catch (error) {
+      console.error('Error fetching course details:', error);
+      throw error;
+    }
+  }
+
+  // Enhanced method for GPS caddy integration
+  async findNearbyGolfCourses(location: { lat: number; lng: number }, radius: number = 25000) {
+    const courses = await this.findGolfCoursesNearby(location.lat, location.lng, radius);
+    return courses.map(course => this.transformToGolfCourse(course));
+  }
+
   // Convert Google Places data to our golf course schema
   transformToGolfCourse(place: GooglePlacesCourse, details?: PlaceDetails) {
     const courseData = details || place;
