@@ -66,8 +66,8 @@ export function admHealthMiddleware() {
       const status = adm.getStatus();
       
       // Add ADM status to response headers for debugging
-      res.setHeader('X-ADM-Status', status.mode);
-      res.setHeader('X-ADM-Active-Issues', status.activeIssues.length);
+      res.setHeader('X-ADM-Status', status.mode || 'unknown');
+      res.setHeader('X-ADM-Active-Issues', (status.activeIssues || []).length);
       
       next();
     } catch (error) {

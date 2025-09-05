@@ -237,7 +237,16 @@ export class APICore extends EventEmitter {
       
       if (improvement.experiment) {
         // Start A/B test
-        await this.experimentsEngine.startExperiment(improvement.experiment);
+        const fullExperiment = {
+          ...improvement.experiment,
+          hypothesis: `Testing: ${improvement.title}`,
+          primaryMetric: 'conversion_rate',
+          secondaryMetrics: ['retention_d7', 'session_duration'],
+          guardrails: ['crash_rate', 'bounce_rate'],
+          startDate: new Date(),
+          status: 'running' as const
+        };
+        await this.experimentsEngine.startExperiment(fullExperiment);
         improvement.status = 'experimenting';
       } else {
         // Canary rollout
