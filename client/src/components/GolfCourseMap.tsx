@@ -325,13 +325,63 @@ export default function GolfCourseMap({ playerLocation, currentHole, onDistanceU
 
   }, [playerLocation, currentHole, distanceUnit, isLoaded, onDistanceUpdate]);
 
+  // Fallback to Static Maps if Interactive Maps fail to load
+  const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY;
+  
+  if (!isLoaded && apiKey) {
+    // Use Google Static Maps as fallback for satellite imagery
+    const mapCenter = courseData ? courseData.location : holeData[currentHole as keyof typeof holeData]?.pin || { lat: 34.8099, lng: -120.4225 };
+    const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${mapCenter.lat},${mapCenter.lng}&zoom=${courseData ? 15 : 17}&size=600x300&maptype=satellite&key=${apiKey}`;
+    
+    return (
+      <div className="w-full">
+        <div className="w-full h-64 rounded-lg border-2 border-gray-600 overflow-hidden bg-gray-800">
+          <img 
+            src={staticMapUrl}
+            alt="Golf course satellite view"
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              console.error('Static map failed to load');
+              e.currentTarget.style.display = 'none';
+            }}
+          />
+        </div>
+        
+        {/* Course Info Overlay */}
+        {courseData && (
+          <div className="mt-2 p-3 bg-gray-800 rounded-lg">
+            <div className="text-white font-medium">{courseData.name}</div>
+            <div className="text-xs text-gray-400">{courseData.address}</div>
+            {courseData.rating && (
+              <div className="text-xs text-yellow-400 mt-1">⭐ {courseData.rating}/5</div>
+            )}
+          </div>
+        )}
+        
+        {/* Debug Info */}
+        <div className="mt-2 text-xs text-gray-500">
+          Satellite View: ✓ Static Maps | Course: {courseData ? `✓ ${courseData.name}` : '⧗ Demo data'}
+        </div>
+        
+        {/* Map Legend */}
+        <div className="mt-3 bg-gray-800 rounded-lg p-3">
+          <div className="text-white text-sm font-semibold mb-2">Satellite Course View</div>
+          <div className="text-xs text-gray-300">
+            This satellite image shows the real course layout for strategic planning.
+            {playerLocation ? ' Your GPS location will be overlaid when available.' : ''}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!isLoaded) {
     return (
       <div className="w-full h-64 bg-gray-800 rounded-lg flex items-center justify-center">
         <div className="text-center">
           <div className="text-white mb-2">Loading golf course satellite imagery...</div>
           <div className="text-xs text-gray-400">
-            {import.meta.env.VITE_GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_PLACES_API_KEY ? 'Connecting to Google Maps...' : 'Google Maps API key required'}
+            {apiKey ? 'Connecting to Google Maps...' : 'Google Maps API key required'}
           </div>
         </div>
       </div>
