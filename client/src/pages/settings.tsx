@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { ArrowLeft, User, Bell, Shield, Palette, Volume2, Bluetooth, Wifi, Camera, Mic, MapPin, Battery, HelpCircle, LogOut, ChevronRight, Toggle, Moon, Sun } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, User, Bell, Shield, Palette, Volume2, Bluetooth, Wifi, Camera, Mic, MapPin, Battery, HelpCircle, LogOut, ChevronRight, Moon, Sun } from 'lucide-react';
 import { useLocation } from 'wouter';
 import { useTheme } from '@/hooks/useTheme';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest } from "@/lib/queryClient";
 
 interface SettingItem {
   id: string;
@@ -17,7 +21,17 @@ interface SettingItem {
 export default function Settings() {
   const [, navigate] = useLocation();
   const { theme, toggleTheme } = useTheme();
-  const [settings, setSettings] = useState<Record<string, boolean | string>>({
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  // Fetch user settings from backend
+  const { data: userSettings, isLoading } = useQuery({
+    queryKey: ["/api/user/settings"],
+    retry: false,
+  });
+
+  // Default settings merged with user settings
+  const settings = {
     notifications: true,
     voiceCommentary: true,
     ballTracking: true,
@@ -32,11 +46,45 @@ export default function Settings() {
     units: 'imperial',
     language: 'english',
     commentaryStyle: 'professional',
-    voiceVolume: 'medium'
+    voiceVolume: 'medium',
+    ...(userSettings || {}), // Override with user's saved settings if available
+  };
+
+  // Mutation to save settings
+  const updateSettingsMutation = useMutation({
+    mutationFn: async (settingData: Record<string, boolean | string>) => {
+      await apiRequest("PATCH", "/api/user/settings", settingData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/settings"] });
+      toast({
+        title: "Settings Saved",
+        description: "Your preferences have been updated.",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to save settings. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   const updateSetting = (key: string, value: boolean | string) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+    // Update settings in database
+    updateSettingsMutation.mutate({ [key]: value });
   };
 
   const settingsSections = [
@@ -291,18 +339,70 @@ export default function Settings() {
     );
   };
 
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="max-w-md mx-auto bg-white min-h-screen">
+        {/* Header */}
+        <div className="sticky top-0 bg-white border-b border-gray-200 z-50 px-4 py-3">
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => navigate('/')}
+              className="p-2 hover:bg-gray-100 rounded-full"
+              data-testid="button-back"
+            >
+              <ArrowLeft className="h-6 w-6 text-gray-700" />
+            </button>
+            <h1 className="text-xl font-bold text-gradient">CaddyShack Settings</h1>
+          </div>
+        </div>
+
+        {/* Loading skeleton */}
+        <div className="pb-24">
+          {[...Array(4)].map((_, i) => (
+            <div key={i} className="mb-6">
+              <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                <div className="h-4 bg-gray-300 rounded animate-pulse w-24"></div>
+              </div>
+              <div className="bg-white">
+                {[...Array(3)].map((_, j) => (
+                  <div key={j} className="flex items-center justify-between py-3 px-4 border-b border-gray-100 last:border-b-0">
+                    <div className="flex items-center space-x-3 flex-1">
+                      <div className="w-5 h-5 bg-gray-300 rounded animate-pulse"></div>
+                      <div className="flex-1">
+                        <div className="h-4 bg-gray-300 rounded animate-pulse w-32 mb-1"></div>
+                        <div className="h-3 bg-gray-300 rounded animate-pulse w-48"></div>
+                      </div>
+                    </div>
+                    <div className="w-8 h-4 bg-gray-300 rounded animate-pulse"></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-md mx-auto bg-white min-h-screen">
+    <div className="max-w-md mx-auto bg-white min-h-screen" data-testid="settings-page">
       {/* Header */}
       <div className="sticky top-0 bg-white border-b border-gray-200 z-50 px-4 py-3">
         <div className="flex items-center space-x-3">
           <button
             onClick={() => navigate('/')}
             className="p-2 hover:bg-gray-100 rounded-full"
+            data-testid="button-back"
           >
             <ArrowLeft className="h-6 w-6 text-gray-700" />
           </button>
           <h1 className="text-xl font-bold text-gradient">CaddyShack Settings</h1>
+          {updateSettingsMutation.isPending && (
+            <div className="ml-auto">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-500"></div>
+            </div>
+          )}
         </div>
       </div>
 
