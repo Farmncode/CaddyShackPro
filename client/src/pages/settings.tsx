@@ -31,7 +31,7 @@ export default function Settings() {
   });
 
   // Default settings merged with user settings
-  const settings = {
+  const settings: Record<string, boolean | string> = {
     notifications: true,
     voiceCommentary: true,
     ballTracking: true,

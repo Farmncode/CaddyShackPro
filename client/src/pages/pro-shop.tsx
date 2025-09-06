@@ -1,11 +1,47 @@
 import { useState } from 'react';
-import { ArrowLeft, Search, Filter, Star, ShoppingCart, Heart } from 'lucide-react';
+import { ArrowLeft, Search, Filter, Star, ShoppingCart, Heart, Minus, Plus } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+
+interface Product {
+  id: string;
+  name: string;
+  price: number;
+  description: string;
+  imageUrl?: string;
+  category: string;
+  brand: string;
+}
+
+interface CartItem {
+  id: string;
+  productId: string;
+  quantity: number;
+  product: Product;
+}
 
 export default function ProShop() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [cart, setCart] = useState<number[]>([]);
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [showCartModal, setShowCartModal] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  // Fetch products from backend
+  const { data: products, isLoading: productsLoading } = useQuery<Product[]>({
+    queryKey: ["/api/products"],
+    retry: false,
+  });
+
+  // Fetch cart items from backend
+  const { data: cartItems, isLoading: cartLoading } = useQuery<CartItem[]>({
+    queryKey: ["/api/cart"],
+    retry: false,
+  });
 
   const categories = [
     { id: 'all', name: 'All', emoji: '🏌️' },
@@ -16,123 +52,105 @@ export default function ProShop() {
     { id: 'tech', name: 'Tech', emoji: '📱' }
   ];
 
-  const [products] = useState([
-    {
-      id: 1,
-      name: 'TaylorMade Stealth 2 Driver',
-      price: 599,
-      rating: 4.8,
-      reviews: 127,
-      image: '🏌️‍♂️',
-      category: 'clubs',
-      brand: 'TaylorMade',
-      description: 'Advanced carbon face technology for maximum distance'
+  // Shopping cart mutations
+  const addToCartMutation = useMutation({
+    mutationFn: async ({ productId, quantity }: { productId: string; quantity?: number }) => {
+      await apiRequest("POST", "/api/cart", { productId, quantity });
     },
-    {
-      id: 2,
-      name: 'Titleist Pro V1 Golf Balls (Dozen)',
-      price: 58,
-      rating: 4.9,
-      reviews: 234,
-      image: '⚪',
-      category: 'balls',
-      brand: 'Titleist',
-      description: 'Tour-level performance with exceptional control'
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+      toast({
+        title: "Added to Cart",
+        description: "Item has been added to your cart.",
+      });
     },
-    {
-      id: 3,
-      name: 'Nike Dri-FIT Golf Polo',
-      price: 75,
-      rating: 4.6,
-      reviews: 89,
-      image: '👕',
-      category: 'apparel',
-      brand: 'Nike',
-      description: 'Moisture-wicking technology for all-day comfort'
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Please Sign In",
+          description: "You need to be logged in to add items to cart.",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 1000);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to add item to cart.",
+        variant: "destructive",
+      });
     },
-    {
-      id: 4,
-      name: 'Callaway Mavrik Irons (Set)',
-      price: 899,
-      rating: 4.7,
-      reviews: 156,
-      image: '⛳',
-      category: 'clubs',
-      brand: 'Callaway',
-      description: 'AI-designed face for incredible ball speed'
-    },
-    {
-      id: 5,
-      name: 'Garmin Approach S62 GPS Watch',
-      price: 499,
-      rating: 4.5,
-      reviews: 78,
-      image: '⌚',
-      category: 'tech',
-      brand: 'Garmin',
-      description: 'Premium GPS golf watch with color mapping'
-    },
-    {
-      id: 6,
-      name: 'FootJoy Pro SL Golf Shoes',
-      price: 199,
-      rating: 4.4,
-      reviews: 112,
-      image: '👟',
-      category: 'apparel',
-      brand: 'FootJoy',
-      description: 'Spikeless design with superior traction'
-    },
-    {
-      id: 7,
-      name: 'Bridgestone Tour B XS Balls',
-      price: 52,
-      rating: 4.6,
-      reviews: 95,
-      image: '🟡',
-      category: 'balls',
-      brand: 'Bridgestone',
-      description: 'Tour-proven performance for low handicappers'
-    },
-    {
-      id: 8,
-      name: 'Ping G425 Hybrid',
-      price: 279,
-      rating: 4.8,
-      reviews: 143,
-      image: '🏌️',
-      category: 'clubs',
-      brand: 'Ping',
-      description: 'Maraging steel face for maximum ball speed'
-    }
-  ]);
+  });
 
-  const filteredProducts = products.filter(product => {
+  const updateCartMutation = useMutation({
+    mutationFn: async ({ productId, quantity }: { productId: string; quantity: number }) => {
+      await apiRequest("PUT", `/api/cart/${productId}`, { quantity });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update cart item.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const removeFromCartMutation = useMutation({
+    mutationFn: async (productId: string) => {
+      await apiRequest("DELETE", `/api/cart/${productId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+      toast({
+        title: "Removed from Cart",
+        description: "Item has been removed from your cart.",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to remove item from cart.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Filter products based on search and category
+  const filteredProducts = products?.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          product.brand.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
-  });
+  }) || [];
 
-  const addToCart = (productId: number) => {
-    if (!cart.includes(productId)) {
-      setCart([...cart, productId]);
-    }
-  };
-
-  const toggleFavorite = (productId: number) => {
-    if (favorites.includes(productId)) {
-      setFavorites(favorites.filter(id => id !== productId));
-    } else {
-      setFavorites([...favorites, productId]);
-    }
-  };
-
+  // Helper functions
   const getTotalPrice = () => {
-    return cart.reduce((total, productId) => {
-      const product = products.find(p => p.id === productId);
-      return total + (product?.price || 0);
+    if (!cartItems) return 0;
+    return cartItems.reduce((total, item) => {
+      return total + (item.product.price * item.quantity);
     }, 0);
+  };
+
+  const getTotalItemsInCart = () => {
+    if (!cartItems) return 0;
+    return cartItems.reduce((total, item) => total + item.quantity, 0);
+  };
+
+  const addToCart = (productId: string, quantity = 1) => {
+    addToCartMutation.mutate({ productId, quantity });
+  };
+
+  const updateCartItemQuantity = (productId: string, quantity: number) => {
+    if (quantity <= 0) {
+      removeFromCartMutation.mutate(productId);
+    } else {
+      updateCartMutation.mutate({ productId, quantity });
+    }
   };
 
   const handlePurchase = async (product: any) => {
@@ -190,12 +208,18 @@ export default function ProShop() {
           </div>
           <div className="flex items-center space-x-2">
             <div className="relative">
-              <ShoppingCart className="h-6 w-6 text-gray-700" />
-              {cart.length > 0 && (
-                <div className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                  {cart.length}
-                </div>
-              )}
+              <button 
+                onClick={() => setShowCartModal(true)}
+                className="relative"
+                data-testid="button-cart"
+              >
+                <ShoppingCart className="h-6 w-6 text-gray-700" />
+                {getTotalItemsInCart() > 0 && (
+                  <div className="absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {getTotalItemsInCart()}
+                  </div>
+                )}
+              </button>
             </div>
           </div>
         </div>
@@ -240,8 +264,12 @@ export default function ProShop() {
             <div key={product.id} className="feed-card p-4">
               <div className="flex space-x-4">
                 {/* Product Image */}
-                <div className="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl flex items-center justify-center text-3xl">
-                  {product.image}
+                <div className="w-20 h-20 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl flex items-center justify-center overflow-hidden">
+                  <img 
+                    src={product.imageUrl || `https://images.unsplash.com/photo-1593111774240-d529f12cf4bb?ixlib=rb-4.0.3&auto=format&fit=crop&w=80&h=80`}
+                    alt={product.name}
+                    className="w-full h-full object-cover"
+                  />
                 </div>
 
                 {/* Product Info */}
@@ -252,26 +280,18 @@ export default function ProShop() {
                       <p className="text-xs text-gray-500 mt-1">{product.brand}</p>
                     </div>
                     <button
-                      onClick={() => toggleFavorite(product.id)}
-                      className="p-1"
-                      data-testid={`button-favorite-${product.id}`}
+                      onClick={() => addToCart(product.id)}
+                      className="p-1 hover:bg-gray-100 rounded"
+                      data-testid={`button-add-${product.id}`}
                     >
-                      <Heart 
-                        className={`h-5 w-5 ${
-                          favorites.includes(product.id) ? 'text-red-500 fill-current' : 'text-gray-400'
-                        }`}
-                      />
+                      <ShoppingCart className="h-5 w-5 text-blue-600" />
                     </button>
                   </div>
 
                   <p className="text-xs text-gray-600 mb-2 leading-tight">{product.description}</p>
 
                   <div className="flex items-center space-x-2 mb-3">
-                    <div className="flex items-center space-x-1">
-                      <Star className="h-4 w-4 text-yellow-500 fill-current" />
-                      <span className="text-sm text-gray-600">{product.rating}</span>
-                    </div>
-                    <span className="text-xs text-gray-400">({product.reviews} reviews)</span>
+                    <span className="text-xs text-gray-600 bg-gray-100 px-2 py-1 rounded">{product.category}</span>
                   </div>
 
                   <div className="flex justify-between items-center">
@@ -294,7 +314,7 @@ export default function ProShop() {
       </div>
 
       {/* Cart Summary - Fixed Bottom */}
-      {cart.length > 0 && (
+      {getTotalItemsInCart() > 0 && (
         <div className="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white border-t border-gray-200 p-4">
           <div className="flex justify-between items-center mb-3">
             <span className="font-bold text-gray-900">Cart Total:</span>
@@ -304,7 +324,7 @@ export default function ProShop() {
             className="w-full btn-gradient py-3 text-lg font-bold"
             data-testid="button-checkout"
           >
-            🛒 Checkout ({cart.length} items)
+            🛒 Checkout ({getTotalItemsInCart()} items)
           </button>
         </div>
       )}
