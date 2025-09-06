@@ -17,6 +17,10 @@ import {
   insertCourseProductSchema,
   insertOrderSchema,
   insertOrderItemSchema,
+  insertConversationSchema,
+  insertDirectMessageSchema,
+  insertUserSettingsSchema,
+  insertCartItemSchema,
 } from "@shared/schema";
 import { ElevenLabsService } from "./elevenlabs";
 import { stripeService } from "./stripe";
@@ -89,6 +93,248 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error liking post:", error);
       res.status(400).json({ message: "Failed to like post" });
+    }
+  });
+
+  // Enhanced Social Features - Comments
+  app.get('/api/posts/:id/comments', async (req, res) => {
+    try {
+      const comments = await storage.getPostComments(req.params.id);
+      res.json(comments);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      res.status(500).json({ message: "Failed to fetch comments" });
+    }
+  });
+
+  app.post('/api/posts/:id/comments', isAuthenticated, async (req: any, res) => {
+    try {
+      const commentData = insertPostCommentSchema.parse({
+        ...req.body,
+        postId: req.params.id,
+        userId: req.user.claims.sub,
+      });
+      const comment = await storage.createPostComment(commentData);
+      res.json(comment);
+    } catch (error) {
+      console.error("Error creating comment:", error);
+      res.status(400).json({ message: "Failed to create comment" });
+    }
+  });
+
+  // User Follow System
+  app.post('/api/users/:id/follow', isAuthenticated, async (req: any, res) => {
+    try {
+      const follow = await storage.toggleUserFollow(req.params.id, req.user.claims.sub);
+      res.json({ following: !!follow });
+    } catch (error) {
+      console.error("Error following user:", error);
+      res.status(400).json({ message: "Failed to follow user" });
+    }
+  });
+
+  app.get('/api/users/:id/followers', async (req, res) => {
+    try {
+      const followers = await storage.getUserFollowers(req.params.id);
+      res.json(followers);
+    } catch (error) {
+      console.error("Error fetching followers:", error);
+      res.status(500).json({ message: "Failed to fetch followers" });
+    }
+  });
+
+  app.get('/api/users/:id/following', async (req, res) => {
+    try {
+      const following = await storage.getUserFollowing(req.params.id);
+      res.json(following);
+    } catch (error) {
+      console.error("Error fetching following:", error);
+      res.status(500).json({ message: "Failed to fetch following" });
+    }
+  });
+
+  // Direct Messaging Routes
+  app.get('/api/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const conversations = await storage.getUserConversations(req.user.claims.sub);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.post('/api/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const { otherUserId } = req.body;
+      const conversation = await storage.getOrCreateConversation(req.user.claims.sub, otherUserId);
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(400).json({ message: "Failed to create conversation" });
+    }
+  });
+
+  app.get('/api/conversations/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const messages = await storage.getConversationMessages(req.params.id);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/conversations/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const messageData = insertDirectMessageSchema.parse({
+        ...req.body,
+        conversationId: req.params.id,
+        senderId: req.user.claims.sub,
+      });
+      const message = await storage.sendDirectMessage(messageData);
+      res.json(message);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(400).json({ message: "Failed to send message" });
+    }
+  });
+
+  app.put('/api/messages/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.markMessageAsRead(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking message as read:", error);
+      res.status(400).json({ message: "Failed to mark message as read" });
+    }
+  });
+
+  // User Settings Routes
+  app.get('/api/user/settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const settings = await storage.getUserSettings(req.user.claims.sub);
+      res.json(settings || {});
+    } catch (error) {
+      console.error("Error fetching user settings:", error);
+      res.status(500).json({ message: "Failed to fetch user settings" });
+    }
+  });
+
+  app.patch('/api/user/settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const settingsData = insertUserSettingsSchema.partial().parse(req.body);
+      const settings = await storage.updateUserSettings(req.user.claims.sub, settingsData);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating user settings:", error);
+      res.status(400).json({ message: "Failed to update user settings" });
+    }
+  });
+
+  // Shopping Cart Routes
+  app.get('/api/cart', isAuthenticated, async (req: any, res) => {
+    try {
+      const cartItems = await storage.getCartItems(req.user.claims.sub);
+      res.json(cartItems);
+    } catch (error) {
+      console.error("Error fetching cart:", error);
+      res.status(500).json({ message: "Failed to fetch cart" });
+    }
+  });
+
+  app.post('/api/cart', isAuthenticated, async (req: any, res) => {
+    try {
+      const { productId, quantity } = insertCartItemSchema.parse(req.body);
+      const cartItem = await storage.addToCart(req.user.claims.sub, productId, quantity);
+      res.json(cartItem);
+    } catch (error) {
+      console.error("Error adding to cart:", error);
+      res.status(400).json({ message: "Failed to add to cart" });
+    }
+  });
+
+  app.put('/api/cart/:productId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { quantity } = req.body;
+      const cartItem = await storage.updateCartItem(req.user.claims.sub, req.params.productId, quantity);
+      res.json(cartItem);
+    } catch (error) {
+      console.error("Error updating cart item:", error);
+      res.status(400).json({ message: "Failed to update cart item" });
+    }
+  });
+
+  app.delete('/api/cart/:productId', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.removeFromCart(req.user.claims.sub, req.params.productId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing from cart:", error);
+      res.status(400).json({ message: "Failed to remove from cart" });
+    }
+  });
+
+  app.delete('/api/cart', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.clearCart(req.user.claims.sub);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error clearing cart:", error);
+      res.status(400).json({ message: "Failed to clear cart" });
+    }
+  });
+
+  // Player Discovery Routes  
+  app.get('/api/players/nearby', isAuthenticated, async (req: any, res) => {
+    try {
+      const { latitude, longitude, radius } = req.query;
+      const filters = latitude && longitude ? { 
+        latitude: parseFloat(latitude as string), 
+        longitude: parseFloat(longitude as string), 
+        radius: radius ? parseInt(radius as string) : 25 
+      } : undefined;
+      
+      const nearbyPlayers = await storage.getCaddies(filters); // Reuse caddy logic for players
+      res.json(nearbyPlayers);
+    } catch (error) {
+      console.error("Error fetching nearby players:", error);
+      res.status(500).json({ message: "Failed to fetch nearby players" });
+    }
+  });
+
+  // Tee Time Booking Routes
+  app.get('/api/tee-times', isAuthenticated, async (req: any, res) => {
+    try {
+      const bookings = await storage.getTeeTimeBookings(req.user.claims.sub);
+      res.json(bookings);
+    } catch (error) {
+      console.error("Error fetching tee time bookings:", error);
+      res.status(500).json({ message: "Failed to fetch tee time bookings" });
+    }
+  });
+
+  app.post('/api/tee-times', isAuthenticated, async (req: any, res) => {
+    try {
+      const bookingData = insertTeeTimeBookingSchema.parse({
+        ...req.body,
+        userId: req.user.claims.sub,
+      });
+      const booking = await storage.createTeeTimeBooking(bookingData);
+      res.json(booking);
+    } catch (error) {
+      console.error("Error creating tee time booking:", error);
+      res.status(400).json({ message: "Failed to create tee time booking" });
+    }
+  });
+
+  app.delete('/api/tee-times/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      await storage.cancelTeeTimeBooking(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error canceling tee time booking:", error);
+      res.status(400).json({ message: "Failed to cancel tee time booking" });
     }
   });
 

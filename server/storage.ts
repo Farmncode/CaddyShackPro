@@ -16,6 +16,10 @@ import {
   orders,
   orderItems,
   deliveryTracking,
+  conversations,
+  directMessages,
+  userSettings,
+  cartItems,
   type User,
   type UpsertUser,
   type Caddy,
@@ -48,6 +52,14 @@ import {
   type InsertOrderItem,
   type DeliveryTracking,
   type InsertDeliveryTracking,
+  type Conversation,
+  type InsertConversation,
+  type DirectMessage,
+  type InsertDirectMessage,
+  type UserSettings,
+  type InsertUserSettings,
+  type CartItem,
+  type InsertCartItem,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, sql, and, or } from "drizzle-orm";
@@ -143,6 +155,27 @@ export interface IStorage {
   
   // Legacy post like method (alias for togglePostLike)
   likePost(postId: string, userId: string): Promise<PostLike | null>;
+  
+  // Direct messaging operations
+  getOrCreateConversation(user1Id: string, user2Id: string): Promise<Conversation>;
+  getUserConversations(userId: string): Promise<(Conversation & { 
+    lastMessage?: DirectMessage;
+    otherUser: Partial<User>;
+  })[]>;
+  sendDirectMessage(message: InsertDirectMessage): Promise<DirectMessage>;
+  getConversationMessages(conversationId: string, limit?: number): Promise<(DirectMessage & { sender: Partial<User> })[]>;
+  markMessageAsRead(messageId: string): Promise<void>;
+  
+  // User settings operations
+  getUserSettings(userId: string): Promise<UserSettings | null>;
+  updateUserSettings(userId: string, settings: Partial<UserSettings>): Promise<UserSettings>;
+  
+  // Shopping cart operations
+  getCartItems(userId: string): Promise<(CartItem & { product: Product })[]>;
+  addToCart(userId: string, productId: string, quantity?: number): Promise<CartItem>;
+  updateCartItem(userId: string, productId: string, quantity: number): Promise<CartItem | null>;
+  removeFromCart(userId: string, productId: string): Promise<void>;
+  clearCart(userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -702,6 +735,195 @@ export class DatabaseStorage implements IStorage {
 
     // Update staff location too
     await this.updateStaffLocation(staffId, latitude, longitude);
+  }
+  
+  // Direct messaging operations
+  async getOrCreateConversation(user1Id: string, user2Id: string): Promise<Conversation> {
+    const [existing] = await db.select().from(conversations)
+      .where(
+        or(
+          and(eq(conversations.participant1Id, user1Id), eq(conversations.participant2Id, user2Id)),
+          and(eq(conversations.participant1Id, user2Id), eq(conversations.participant2Id, user1Id))
+        )
+      );
+    
+    if (existing) {
+      return existing;
+    }
+    
+    const [conversation] = await db.insert(conversations).values({
+      participant1Id: user1Id,
+      participant2Id: user2Id,
+    }).returning();
+    
+    return conversation;
+  }
+  
+  async getUserConversations(userId: string): Promise<(Conversation & { 
+    lastMessage?: DirectMessage;
+    otherUser: Partial<User>;
+  })[]> {
+    const userConversations = await db.select().from(conversations)
+      .where(
+        or(
+          eq(conversations.participant1Id, userId),
+          eq(conversations.participant2Id, userId)
+        )
+      )
+      .orderBy(desc(conversations.lastMessageAt));
+    
+    const conversationsWithDetails = await Promise.all(
+      userConversations.map(async (conversation) => {
+        const otherUserId = conversation.participant1Id === userId 
+          ? conversation.participant2Id 
+          : conversation.participant1Id;
+        
+        const [otherUser] = await db.select({
+          id: users.id,
+          firstName: users.firstName,
+          lastName: users.lastName,
+          profileImageUrl: users.profileImageUrl
+        }).from(users).where(eq(users.id, otherUserId));
+        
+        const [lastMessage] = await db.select().from(directMessages)
+          .where(eq(directMessages.conversationId, conversation.id))
+          .orderBy(desc(directMessages.createdAt))
+          .limit(1);
+        
+        return {
+          ...conversation,
+          otherUser,
+          lastMessage
+        };
+      })
+    );
+    
+    return conversationsWithDetails;
+  }
+  
+  async sendDirectMessage(messageData: InsertDirectMessage): Promise<DirectMessage> {
+    const [message] = await db.insert(directMessages).values(messageData).returning();
+    
+    // Update conversation's last message info
+    await db.update(conversations)
+      .set({
+        lastMessageId: message.id,
+        lastMessageAt: new Date(),
+      })
+      .where(eq(conversations.id, messageData.conversationId));
+    
+    return message;
+  }
+  
+  async getConversationMessages(conversationId: string, limit = 50): Promise<(DirectMessage & { sender: Partial<User> })[]> {
+    const messagesWithSenders = await db
+      .select()
+      .from(directMessages)
+      .leftJoin(users, eq(directMessages.senderId, users.id))
+      .where(eq(directMessages.conversationId, conversationId))
+      .orderBy(desc(directMessages.createdAt))
+      .limit(limit);
+    
+    return messagesWithSenders.map(row => ({
+      ...row.direct_messages,
+      sender: row.users ? {
+        id: row.users.id,
+        firstName: row.users.firstName,
+        lastName: row.users.lastName,
+        profileImageUrl: row.users.profileImageUrl
+      } : {}
+    }));
+  }
+  
+  async markMessageAsRead(messageId: string): Promise<void> {
+    await db.update(directMessages)
+      .set({ isRead: true, readAt: new Date() })
+      .where(eq(directMessages.id, messageId));
+  }
+  
+  // User settings operations
+  async getUserSettings(userId: string): Promise<UserSettings | null> {
+    const [settings] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
+    return settings || null;
+  }
+  
+  async updateUserSettings(userId: string, settingsData: Partial<UserSettings>): Promise<UserSettings> {
+    const [settings] = await db
+      .insert(userSettings)
+      .values({ userId, ...settingsData })
+      .onConflictDoUpdate({
+        target: userSettings.userId,
+        set: {
+          ...settingsData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    
+    return settings;
+  }
+  
+  // Shopping cart operations
+  async getCartItems(userId: string): Promise<(CartItem & { product: Product })[]> {
+    const itemsWithProducts = await db
+      .select()
+      .from(cartItems)
+      .leftJoin(products, eq(cartItems.productId, products.id))
+      .where(eq(cartItems.userId, userId));
+    
+    return itemsWithProducts.map(row => ({
+      ...row.cart_items,
+      product: row.products!
+    }));
+  }
+  
+  async addToCart(userId: string, productId: string, quantity = 1): Promise<CartItem> {
+    // Check if item already exists in cart
+    const [existing] = await db.select().from(cartItems)
+      .where(and(eq(cartItems.userId, userId), eq(cartItems.productId, productId)));
+    
+    if (existing) {
+      // Update quantity
+      const [updated] = await db.update(cartItems)
+        .set({ 
+          quantity: existing.quantity + quantity,
+          updatedAt: new Date()
+        })
+        .where(eq(cartItems.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Add new item
+      const [item] = await db.insert(cartItems).values({
+        userId,
+        productId,
+        quantity
+      }).returning();
+      return item;
+    }
+  }
+  
+  async updateCartItem(userId: string, productId: string, quantity: number): Promise<CartItem | null> {
+    if (quantity <= 0) {
+      await this.removeFromCart(userId, productId);
+      return null;
+    }
+    
+    const [updated] = await db.update(cartItems)
+      .set({ quantity, updatedAt: new Date() })
+      .where(and(eq(cartItems.userId, userId), eq(cartItems.productId, productId)))
+      .returning();
+    
+    return updated;
+  }
+  
+  async removeFromCart(userId: string, productId: string): Promise<void> {
+    await db.delete(cartItems)
+      .where(and(eq(cartItems.userId, userId), eq(cartItems.productId, productId)));
+  }
+  
+  async clearCart(userId: string): Promise<void> {
+    await db.delete(cartItems).where(eq(cartItems.userId, userId));
   }
 }
 
