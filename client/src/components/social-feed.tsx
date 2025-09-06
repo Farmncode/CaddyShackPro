@@ -2,6 +2,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { apiRequest } from "@/lib/queryClient";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface Post {
   id: string;
@@ -18,9 +23,142 @@ interface Post {
   };
 }
 
+interface Comment {
+  id: string;
+  content: string;
+  createdAt: string;
+  user: {
+    id: string;
+    firstName?: string;
+    lastName?: string;
+    profileImageUrl?: string;
+  };
+}
+
+function CommentsSection({ postId }: { postId: string }) {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [newComment, setNewComment] = useState("");
+
+  const { data: comments, isLoading } = useQuery<Comment[]>({
+    queryKey: ["/api/posts", postId, "comments"],
+    retry: false,
+  });
+
+  const createCommentMutation = useMutation({
+    mutationFn: async (content: string) => {
+      await apiRequest("POST", `/api/posts/${postId}/comments`, { content });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/posts", postId, "comments"] });
+      setNewComment("");
+      toast({
+        title: "Success",
+        description: "Comment added!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to add comment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSubmitComment = () => {
+    if (!newComment.trim()) return;
+    createCommentMutation.mutate(newComment);
+  };
+
+  return (
+    <div className="mt-3 pt-3 border-t border-border" data-testid={`comments-${postId}`}>
+      {/* Add Comment */}
+      <div className="flex space-x-2 mb-3">
+        <Input
+          placeholder="Add a comment..."
+          value={newComment}
+          onChange={(e) => setNewComment(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && handleSubmitComment()}
+          data-testid={`input-comment-${postId}`}
+        />
+        <Button
+          size="sm"
+          onClick={handleSubmitComment}
+          disabled={createCommentMutation.isPending || !newComment.trim()}
+          data-testid={`button-submit-comment-${postId}`}
+        >
+          {createCommentMutation.isPending ? "..." : "Post"}
+        </Button>
+      </div>
+
+      {/* Comments List */}
+      {isLoading ? (
+        <div className="space-y-2">
+          {[...Array(2)].map((_, i) => (
+            <div key={i} className="flex space-x-2">
+              <div className="w-8 h-8 bg-muted rounded-full animate-pulse" />
+              <div className="flex-1 space-y-1">
+                <div className="w-20 h-3 bg-muted rounded animate-pulse" />
+                <div className="w-full h-3 bg-muted rounded animate-pulse" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : comments && comments.length > 0 ? (
+        <div className="space-y-3">
+          {comments.map((comment) => (
+            <div key={comment.id} className="flex space-x-2" data-testid={`comment-${comment.id}`}>
+              <img
+                src={comment.user.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=32&h=32"}
+                alt="Commenter avatar"
+                className="w-8 h-8 rounded-full object-cover"
+              />
+              <div className="flex-1">
+                <div className="bg-muted rounded-lg p-2">
+                  <span className="font-semibold text-sm">
+                    {comment.user.firstName && comment.user.lastName 
+                      ? `${comment.user.firstName} ${comment.user.lastName}`
+                      : `User ${comment.user.id.slice(-4)}`
+                    }
+                  </span>
+                  <p className="text-sm text-foreground">{comment.content}</p>
+                </div>
+                <span className="text-xs text-muted-foreground ml-2">
+                  {new Date(comment.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center text-muted-foreground py-2">
+          <p className="text-sm">No comments yet. Be the first to comment!</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SocialFeed() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [showCreatePost, setShowCreatePost] = useState(false);
+  const [newPostContent, setNewPostContent] = useState("");
+  const [newPostLocation, setNewPostLocation] = useState("");
+  const [newPostImageUrl, setNewPostImageUrl] = useState("");
+  const [expandedComments, setExpandedComments] = useState<string[]>([]);
 
   const { data: posts, isLoading } = useQuery<Post[]>({
     queryKey: ["/api/posts"],
@@ -54,6 +192,103 @@ export default function SocialFeed() {
     },
   });
 
+  const createPostMutation = useMutation({
+    mutationFn: async (postData: { content: string; imageUrl?: string; location?: string }) => {
+      await apiRequest("POST", "/api/posts", postData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+      setNewPostContent("");
+      setNewPostLocation("");
+      setNewPostImageUrl("");
+      setShowCreatePost(false);
+      toast({
+        title: "Success",
+        description: "Post created successfully!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create post",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const commentsQuery = (postId: string) => useQuery<Comment[]>({
+    queryKey: ["/api/posts", postId, "comments"],
+    enabled: expandedComments.includes(postId),
+    retry: false,
+  });
+
+  const createCommentMutation = useMutation({
+    mutationFn: async ({ postId, content }: { postId: string; content: string }) => {
+      await apiRequest("POST", `/api/posts/${postId}/comments`, { content });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/posts", variables.postId, "comments"] });
+      toast({
+        title: "Success",
+        description: "Comment added!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to add comment",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleCreatePost = () => {
+    if (!newPostContent.trim()) {
+      toast({
+        title: "Error",
+        description: "Post content is required",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    createPostMutation.mutate({
+      content: newPostContent,
+      imageUrl: newPostImageUrl || undefined,
+      location: newPostLocation || undefined,
+    });
+  };
+
+  const toggleComments = (postId: string) => {
+    setExpandedComments(prev => 
+      prev.includes(postId) 
+        ? prev.filter(id => id !== postId)
+        : [...prev, postId]
+    );
+  };
+
   if (isLoading) {
     return (
       <div className="h-full overflow-y-auto hide-scrollbar pb-20">
@@ -81,18 +316,76 @@ export default function SocialFeed() {
 
   return (
     <div className="h-full overflow-y-auto hide-scrollbar pb-20" data-testid="social-feed">
-      {/* Stories Section */}
+      {/* Create Post Section */}
       <div className="p-4 border-b border-border">
-        <div className="flex space-x-3 overflow-x-auto hide-scrollbar">
-          <div className="flex-shrink-0 text-center">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-r from-accent to-primary p-0.5">
-              <div className="w-full h-full rounded-full bg-muted flex items-center justify-center">
-                <i className="fas fa-plus text-muted-foreground"></i>
+        {!showCreatePost ? (
+          <Card>
+            <CardContent className="p-4">
+              <Button 
+                onClick={() => setShowCreatePost(true)}
+                className="w-full justify-start"
+                variant="outline"
+                data-testid="button-create-post"
+              >
+                <i className="fas fa-plus mr-2"></i>
+                Share your golf experience...
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">Create Post</h3>
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => setShowCreatePost(false)}
+                  data-testid="button-cancel-post"
+                >
+                  <i className="fas fa-times"></i>
+                </Button>
               </div>
-            </div>
-            <span className="text-xs text-muted-foreground mt-1 block">Your Story</span>
-          </div>
-        </div>
+              <Textarea
+                placeholder="What's on your mind?"
+                value={newPostContent}
+                onChange={(e) => setNewPostContent(e.target.value)}
+                rows={3}
+                data-testid="input-post-content"
+              />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Input
+                  placeholder="Add location (optional)"
+                  value={newPostLocation}
+                  onChange={(e) => setNewPostLocation(e.target.value)}
+                  data-testid="input-post-location"
+                />
+                <Input
+                  placeholder="Add image URL (optional)"
+                  value={newPostImageUrl}
+                  onChange={(e) => setNewPostImageUrl(e.target.value)}
+                  data-testid="input-post-image"
+                />
+              </div>
+              <div className="flex justify-end space-x-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setShowCreatePost(false)}
+                  data-testid="button-cancel-create"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleCreatePost}
+                  disabled={createPostMutation.isPending || !newPostContent.trim()}
+                  data-testid="button-submit-post"
+                >
+                  {createPostMutation.isPending ? "Posting..." : "Post"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Feed Posts */}
@@ -153,7 +446,12 @@ export default function SocialFeed() {
                     >
                       <i className="fas fa-heart text-red-500 text-xl"></i>
                     </button>
-                    <i className="fas fa-comment text-muted-foreground text-xl"></i>
+                    <button
+                      onClick={() => toggleComments(post.id)}
+                      data-testid={`button-comments-${post.id}`}
+                    >
+                      <i className="fas fa-comment text-muted-foreground text-xl"></i>
+                    </button>
                     <i className="fas fa-share text-muted-foreground text-xl"></i>
                   </div>
                   <i className="far fa-bookmark text-muted-foreground text-xl"></i>
@@ -178,6 +476,9 @@ export default function SocialFeed() {
                 <div className="text-xs text-muted-foreground mt-2" data-testid={`timestamp-${post.id}`}>
                   {new Date(post.createdAt).toLocaleDateString()}
                 </div>
+
+                {/* Comments Section */}
+                {expandedComments.includes(post.id) && <CommentsSection postId={post.id} />}
               </div>
             </div>
           ))
