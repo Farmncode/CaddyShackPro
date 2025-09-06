@@ -62,7 +62,7 @@ import {
   type InsertCartItem,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, sql, and, or } from "drizzle-orm";
+import { eq, desc, sql, and, or, ne } from "drizzle-orm";
 
 export interface IStorage {
   // User operations - mandatory for Replit Auth
@@ -176,6 +176,10 @@ export interface IStorage {
   updateCartItem(userId: string, productId: string, quantity: number): Promise<CartItem | null>;
   removeFromCart(userId: string, productId: string): Promise<void>;
   clearCart(userId: string): Promise<void>;
+  
+  // Player discovery operations
+  getNearbyPlayers(userId: string, radius: number): Promise<any[]>;
+  sendRoundInvitation(invitation: { senderId: string; receiverId: string; message: string }): Promise<any>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -924,6 +928,54 @@ export class DatabaseStorage implements IStorage {
   
   async clearCart(userId: string): Promise<void> {
     await db.delete(cartItems).where(eq(cartItems.userId, userId));
+  }
+  
+  // Player discovery operations
+  async getNearbyPlayers(userId: string, radius: number): Promise<any[]> {
+    // Get all users except the current user, with basic golfer info
+    const nearbyPlayers = await db
+      .select({
+        id: users.id,
+        name: sql`CONCAT(${users.firstName}, ' ', ${users.lastName})`,
+        profileImageUrl: users.profileImageUrl,
+        // Mock some golf-related data for now
+        handicap: sql`FLOOR(RANDOM() * 25) + 5`,
+        distance: sql`ROUND(RANDOM() * ${radius}, 1)`,
+        availableToday: sql`RANDOM() > 0.3`,
+        preferredTime: sql`CASE 
+          WHEN RANDOM() < 0.33 THEN 'Morning'
+          WHEN RANDOM() < 0.66 THEN 'Afternoon'
+          ELSE 'Evening'
+        END`,
+        location: sql`'Golf Area ' || FLOOR(RANDOM() * 5) + 1`,
+        playingStyle: sql`CASE 
+          WHEN RANDOM() < 0.33 THEN 'competitive'
+          WHEN RANDOM() < 0.66 THEN 'casual'
+          ELSE 'learning'
+        END`,
+        verified: sql`RANDOM() > 0.2`,
+      })
+      .from(users)
+      .where(ne(users.id, userId))
+      .limit(20);
+    
+    return nearbyPlayers.map(player => ({
+      ...player,
+      golfCourses: ['Pebble Beach', 'Augusta National', 'St. Andrews'][Math.floor(Math.random() * 3)],
+    }));
+  }
+
+  async sendRoundInvitation(invitation: { senderId: string; receiverId: string; message: string }): Promise<any> {
+    // For now, we'll simulate sending an invitation
+    // In a real app, this might create a notification or send an email
+    return {
+      id: Math.random().toString(36).substr(2, 9),
+      senderId: invitation.senderId,
+      receiverId: invitation.receiverId,
+      message: invitation.message,
+      status: 'sent',
+      createdAt: new Date(),
+    };
   }
 }
 

@@ -217,8 +217,8 @@ export default function CaddyMarketplace() {
         const booking = await response.json();
         alert(`Successfully booked ${selectedCaddy.name}! Booking ID: ${booking.id}`);
         
-        // Refresh marketplace to update availability
-        fetchCaddies();
+        // Refresh page to update availability  
+        window.location.reload();
       } else if (response.status === 401) {
         alert('Please log in to book a caddy');
         window.location.href = '/api/login';

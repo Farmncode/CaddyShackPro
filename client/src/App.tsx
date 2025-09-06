@@ -38,6 +38,7 @@ import AICoach from "@/pages/ai-coach";
 import WeatherSimulation from "@/pages/weather-sim";
 import MultiplayerGolf from "@/pages/multiplayer-golf";
 import BiomechanicsAnalysis from "@/pages/biomechanics";
+import Messages from "@/pages/messages";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -82,6 +83,8 @@ function Router() {
           <Route path="/biomechanics" component={BiomechanicsAnalysis} />
           <Route path="/adm-dashboard" component={ADMDashboard} />
           <Route path="/system-dashboard" component={SystemDashboard} />
+          <Route path="/messages" component={Messages} />
+          <Route path="/messages/:conversationId" component={Messages} />
           <Route component={NotFound} />
         </>
       )}

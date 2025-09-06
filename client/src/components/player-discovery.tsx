@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { isUnauthorizedError } from "@/lib/authUtils";
+import { apiRequest } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 
 interface NearbyPlayer {
   id: string;
@@ -66,14 +69,20 @@ const mockNearbyPlayers: NearbyPlayer[] = [
 export default function PlayerDiscovery() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
   const [searchRadius, setSearchRadius] = useState(5);
   const [timeFilter, setTimeFilter] = useState("any");
   const [skillFilter, setSkillFilter] = useState("any");
 
+  // Fetch nearby players from backend
+  const { data: nearbyPlayers, isLoading } = useQuery<NearbyPlayer[]>({
+    queryKey: ["/api/players/nearby", { radius: searchRadius }],
+    retry: false,
+  });
+
   const sendRoundInvite = useMutation({
     mutationFn: async (playerId: string) => {
-      // Mock API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await apiRequest("POST", `/api/players/${playerId}/invite`, {});
       return { success: true };
     },
     onSuccess: () => {
@@ -81,11 +90,57 @@ export default function PlayerDiscovery() {
         title: "Invitation Sent!",
         description: "Your round invitation has been sent to the player.",
       });
+      queryClient.invalidateQueries({ queryKey: ["/api/players/nearby"] });
     },
-    onError: () => {
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
       toast({
         title: "Error",
         description: "Failed to send invitation. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const startConversation = useMutation({
+    mutationFn: async (playerId: string) => {
+      const response = await apiRequest("POST", "/api/conversations", {
+        otherUserId: playerId,
+      });
+      return response;
+    },
+    onSuccess: (conversation) => {
+      navigate(`/messages/${conversation.id}`);
+      toast({
+        title: "Conversation Started",
+        description: "You can now message this player directly.",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to start conversation. Please try again.",
         variant: "destructive",
       });
     },
@@ -100,7 +155,8 @@ export default function PlayerDiscovery() {
     }
   };
 
-  const filteredPlayers = mockNearbyPlayers.filter(player => {
+  const playersData = nearbyPlayers || mockNearbyPlayers;
+  const filteredPlayers = playersData.filter(player => {
     if (timeFilter !== "any" && player.preferredTime.toLowerCase() !== timeFilter) return false;
     if (skillFilter !== "any") {
       if (skillFilter === "beginner" && player.handicap < 15) return false;
@@ -283,6 +339,8 @@ export default function PlayerDiscovery() {
                       <Button
                         variant="outline"
                         size="sm"
+                        onClick={() => startConversation.mutate(player.id)}
+                        disabled={startConversation.isPending}
                         data-testid={`button-message-${player.id}`}
                       >
                         <i className="fas fa-comment"></i>

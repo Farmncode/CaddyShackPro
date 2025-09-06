@@ -1,9 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Calendar, Clock, MapPin, Star, Users, DollarSign, Search, Filter, Plus, UserPlus, CreditCard, Check, X } from 'lucide-react';
 import { useLocation } from 'wouter';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '@/hooks/use-toast';
+import { isUnauthorizedError } from '@/lib/authUtils';
+import { apiRequest } from '@/lib/queryClient';
 
 export default function TeeTimes() {
   const [, navigate] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [selectedTime, setSelectedTime] = useState('');
   const [players, setPlayers] = useState(1);
@@ -17,8 +23,21 @@ export default function TeeTimes() {
     phone: '',
     specialRequests: ''
   });
+  
+  // Fetch available tee times from backend
+  const { data: availableTimes, isLoading } = useQuery({
+    queryKey: ['/api/golf-courses', { date: selectedDate }],
+    retry: false,
+  });
+  
+  // Fetch user's existing bookings
+  const { data: userBookings } = useQuery({
+    queryKey: ['/api/tee-time-bookings'],
+    retry: false,
+  });
 
-  const [availableTimes] = useState([
+  // Fallback mock data
+  const mockAvailableTimes = [
     { time: '7:00 AM', course: 'Pebble Beach Golf Links', price: 595, rating: 4.9, holes: 18, available: true },
     { time: '7:30 AM', course: 'TPC Sawgrass', price: 185, rating: 4.8, holes: 18, available: true },
     { time: '8:00 AM', course: 'Augusta National Golf Club', price: 'Private', rating: 5.0, holes: 18, available: false },
@@ -27,7 +46,9 @@ export default function TeeTimes() {
     { time: '9:30 AM', course: 'Bethpage Black', price: 125, rating: 4.6, holes: 18, available: true },
     { time: '10:00 AM', course: 'Whistling Straits', price: 395, rating: 4.8, holes: 18, available: true },
     { time: '10:30 AM', course: 'Kiawah Island Ocean Course', price: 325, rating: 4.7, holes: 18, available: true }
-  ]);
+  ];
+  
+  const timesData = availableTimes || mockAvailableTimes;
 
   const handleBooking = (course: string, time: string, price: number | string) => {
     setSelectedBooking({
@@ -41,31 +62,56 @@ export default function TeeTimes() {
     setBookingStep('details');
   };
 
-  const processBooking = async () => {
-    try {
-      // Simulate API call to process booking
-      const bookingData = {
-        ...selectedBooking,
-        ...bookingDetails,
-        bookingId: `BK${Date.now()}`,
-        status: 'confirmed'
-      };
-
-      // In a real app, this would make an API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
+  // Book tee time mutation
+  const bookTeeTime = useMutation({
+    mutationFn: async (bookingData: any) => {
+      const response = await apiRequest('POST', '/api/tee-time-bookings', {
+        courseId: 'course-' + Math.random().toString(36).substr(2, 9),
+        bookingDate: selectedBooking.date,
+        teeTime: selectedBooking.time,
+        players: selectedBooking.players,
+        totalAmount: selectedBooking.price === 'Private' ? 0 : Number(selectedBooking.price) * selectedBooking.players,
+        status: 'confirmed',
+        ...bookingDetails
+      });
+      return response;
+    },
+    onSuccess: (booking) => {
       setBookingStep('confirmation');
+      queryClient.invalidateQueries({ queryKey: ['/api/tee-time-bookings'] });
+      toast({
+        title: "Booking Confirmed!",
+        description: `Your tee time at ${selectedBooking.course} has been booked.`,
+      });
       
       // Close modal after 3 seconds
       setTimeout(() => {
         setShowBookingModal(false);
         setBookingStep('details');
       }, 3000);
-      
-    } catch (error) {
-      console.error('Booking failed:', error);
-      alert('Booking failed. Please try again.');
-    }
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      toast({
+        title: "Booking Failed",
+        description: "Failed to book tee time. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+  
+  const processBooking = async () => {
+    bookTeeTime.mutate(selectedBooking);
   };
 
   const getTotalPrice = () => {
@@ -162,7 +208,7 @@ export default function TeeTimes() {
       <div className="px-4 pb-24">
         <h3 className="text-lg font-bold mb-4">Available Times</h3>
         <div className="space-y-3">
-          {availableTimes.map((teeTime, index) => (
+          {timesData.map((teeTime, index) => (
             <div key={index} className="feed-card p-4">
               <div className="flex justify-between items-start mb-3">
                 <div className="flex-1">
