@@ -20,7 +20,7 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async session({ session, user }) {
       if (user && session.user) {
-        session.user.id = user.id
+        ;(session.user as any).id = user.id
       }
       return session
     },

@@ -106,8 +106,7 @@ export default function CreatePost() {
       content,
       location: course,
       golfScore: parseInt(score.match(/-?\d+/)?.[0] || '0'),
-      mediaUrls: photo ? [photo] : [],
-      mediaTypes: photo ? ['image'] : []
+      mediaUrl: photo ? [photo] : []
     };
 
     createPostMutation.mutate(postData);
