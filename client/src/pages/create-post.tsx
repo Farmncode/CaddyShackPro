@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, Camera, MapPin, Users, Target, TrendingUp, Upload, Image as ImageIcon } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
-import { isUnauthorizedError } from '@/lib/authUtils';
+import { apiRequest } from '../lib/queryClient';
+import { isUnauthorizedError } from '../lib/authUtils';
 import { useToast } from '@/hooks/use-toast';
 import { useLocation } from 'wouter';
 
