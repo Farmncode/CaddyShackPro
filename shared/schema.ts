@@ -26,11 +26,12 @@ export const sessions = pgTable(
 
 // Enhanced User storage table - mandatory for Replit Auth
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email").unique(),
-  firstName: varchar("first_name"),
-  lastName: varchar("last_name"),
-  username: varchar("username").unique(),
+  id: text("id").primaryKey(),
+  email: text("email").unique().notNull(),
+  handle: text("handle"),
+  name: text("name"),
+  firstName: text("firstName"),
+  lastName: text("lastName"),
   profileImageUrl: varchar("profile_image_url"),
   bio: text("bio"),
   handicap: decimal("handicap", { precision: 4, scale: 1 }),
@@ -100,10 +101,10 @@ export const golfCourses = pgTable("golf_courses", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-// Enhanced Posts table for social networking
+// Enhanced Posts table for social networking  
 export const posts = pgTable("posts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
+  authorId: varchar("authorId").notNull().references(() => users.id),
   content: text("content"),
   mediaUrls: text("media_urls").array(),
   mediaTypes: text("media_types").array(),
