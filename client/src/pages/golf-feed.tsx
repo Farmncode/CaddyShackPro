@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
-import { isUnauthorizedError } from '@/lib/authUtils';
+import { apiRequest } from '@/client/src/lib/queryClient';
+import { isUnauthorizedError } from '@/client/src/lib/authUtils';
 import { useToast } from '@/hooks/use-toast';
 import { Heart, MessageCircle, Send, MoreHorizontal, Home, Search, PlusSquare, Activity, User, Camera, Play, Cloud, Calendar, Settings, MapPin } from 'lucide-react';
 import { CommentsSection } from '@/components/social-feed';
@@ -47,86 +47,7 @@ export default function GolfFeed() {
     }
   });
   
-  // Mock social feed data for fallback
-  const [mockPosts] = useState([
-    {
-      id: 1,
-      user: { name: "Sarah Johnson", username: "@sarahgolf", avatar: "🏌️‍♀️", handicap: 8 },
-      course: "Pebble Beach Golf Links",
-      hole: 18,
-      score: "Eagle (-2)",
-      distance: "165 yards",
-      club: "7 Iron",
-      timestamp: "2 hours ago",
-      image: "🏌️‍♀️📸",
-      likes: 147,
-      comments: 23,
-      shares: 8,
-      isLiked: false,
-      content: "Perfect iron shot on the famous 18th! The AI caddy was spot on with club selection. Wind was tricky but the biomechanics feedback helped me nail the swing plane.",
-      aiInsights: "Optimal swing plane: 68°, Wind compensation: +5 yards"
-    },
-    {
-      id: 2,
-      user: { name: "Mike Torres", username: "@miketgolf", avatar: "⛳", handicap: 12 },
-      course: "Augusta National Golf Club",
-      hole: 12,
-      score: "Birdie (-1)",
-      distance: "142 yards",
-      club: "9 Iron",
-      timestamp: "4 hours ago",
-      image: "⛳📱",
-      likes: 89,
-      comments: 15,
-      shares: 5,
-      isLiked: true,
-      content: "The green reading AI called this break perfectly! 3-foot putt with subtle right-to-left slope. Mental game coach helped me stay calm under pressure.",
-      aiInsights: "Break prediction: 2.3° left, Confidence: 94%"
-    },
-    {
-      id: 3,
-      user: { name: "Alex Chen", username: "@alexc_golf", avatar: "🎯", handicap: 4 },
-      course: "St. Andrews Old Course",
-      hole: 17,
-      score: "Par (0)",
-      distance: "461 yards",
-      club: "Driver + 8 Iron",
-      timestamp: "6 hours ago",
-      image: "🎯⛳",
-      likes: 203,
-      comments: 31,
-      shares: 12,
-      isLiked: false,
-      content: "Road Hole! The course intelligence AI suggested laying up short of the bunkers. Smart play paid off with a solid par. Apple Watch tracked my heart rate spike on this intimidating tee shot.",
-      aiInsights: "Strategic play: 89% success rate, Heart rate: 142 BPM"
-    },
-    {
-      id: 4,
-      user: { name: "Emma Wilson", username: "@emmawgolf", avatar: "⭐", handicap: 6 },
-      course: "TPC Sawgrass",
-      hole: 17,
-      score: "Birdie (-1)",
-      distance: "124 yards",
-      club: "Pitching Wedge",
-      timestamp: "8 hours ago",
-      image: "⭐🏌️",
-      likes: 312,
-      comments: 47,
-      shares: 19,
-      isLiked: true,
-      content: "Island green conquered! The AR overlay showed the wind pattern perfectly. Ball tracking confirmed a 2-foot proximity to pin. This AI system is unreal! 🔥",
-      aiInsights: "Wind analysis: 8mph crosswind, Landing zone: 95% accuracy"
-    }
-  ]);
 
-  const [stories] = useState([
-    { id: 1, user: "Your Story", avatar: "➕", isOwn: true },
-    { id: 2, user: "Tiger Woods", avatar: "🐅", isLive: true },
-    { id: 3, user: "Rory McIlroy", avatar: "🍀", hasNew: true },
-    { id: 4, user: "Lydia Ko", avatar: "🌟", hasNew: true },
-    { id: 5, user: "Jordan Spieth", avatar: "⭐", hasNew: false },
-    { id: 6, user: "Local Pro", avatar: "🏆", hasNew: true }
-  ]);
 
   const [likedPosts, setLikedPosts] = useState(new Set());
   const [expandedComments, setExpandedComments] = useState(new Set());
@@ -208,7 +129,8 @@ export default function GolfFeed() {
       {/* Stories Section */}
       <div className="px-4 py-3 border-b border-gray-100">
         <div className="flex space-x-4 overflow-x-auto hide-scrollbar">
-          {stories.map((story) => (
+          {/* Stories will be loaded from real API - showing placeholder */}
+          {[{ id: 'own', user: 'Your Story', avatar: '+', isOwn: true }].map((story) => (
             <div key={story.id} className="flex flex-col items-center space-y-2 min-w-0">
               <button 
                 onClick={() => handleStoryClick(story)}
@@ -249,7 +171,7 @@ export default function GolfFeed() {
             Failed to load posts. Using sample data.
           </div>
         )}
-        {(Array.isArray(golfPosts) && golfPosts.length > 0 ? golfPosts : mockPosts).map((post: any) => (
+        {Array.isArray(golfPosts) && golfPosts.length > 0 ? golfPosts.map((post: any) => (
           <div key={post.id} className="border-b border-gray-100">
             {/* Post Header */}
             <div className="flex items-center justify-between p-4">
@@ -403,7 +325,11 @@ export default function GolfFeed() {
               </div>
             )}
           </div>
-        ))}
+        )) : (
+          <div className="p-8 text-center text-gray-500">
+            <p>No posts available. Start sharing your golf moments!</p>
+          </div>
+        )}
       </div>
 
       {/* Bottom Navigation */}

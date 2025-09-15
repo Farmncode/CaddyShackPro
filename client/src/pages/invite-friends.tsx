@@ -36,80 +36,8 @@ export default function InviteFriends() {
   });
   const [showInviteForm, setShowInviteForm] = useState(false);
 
-  const [friends] = useState<Friend[]>([
-    {
-      id: '1',
-      name: 'Mike Chen',
-      username: '@mikegolf',
-      avatar: '⛳',
-      handicap: 8,
-      isAvailable: true,
-      lastPlayed: '2 days ago',
-      preferredTimes: ['7:00 AM', '8:00 AM', '9:00 AM'],
-      location: '2.3 mi away',
-      isOnline: true
-    },
-    {
-      id: '2', 
-      name: 'Sarah Johnson',
-      username: '@sarahgolfs',
-      avatar: '🏌️‍♀️',
-      handicap: 12,
-      isAvailable: true,
-      lastPlayed: '1 week ago',
-      preferredTimes: ['10:00 AM', '11:00 AM', '2:00 PM'],
-      location: '4.1 mi away',
-      isOnline: true
-    },
-    {
-      id: '3',
-      name: 'David Park',
-      username: '@davep_golf',
-      avatar: '🏆',
-      handicap: 6,
-      isAvailable: false,
-      lastPlayed: '3 days ago',
-      preferredTimes: ['6:00 AM', '7:00 AM'],
-      location: '1.8 mi away',
-      isOnline: false
-    },
-    {
-      id: '4',
-      name: 'Emily Rodriguez',
-      username: '@emilyr_golf',
-      avatar: '🌟',
-      handicap: 15,
-      isAvailable: true,
-      lastPlayed: '5 days ago',
-      preferredTimes: ['9:00 AM', '10:00 AM', '3:00 PM'],
-      location: '3.7 mi away',
-      isOnline: true
-    },
-    {
-      id: '5',
-      name: 'James Wilson',
-      username: '@jwilson_golf',
-      avatar: '⚡',
-      handicap: 10,
-      isAvailable: true,
-      lastPlayed: '1 day ago',
-      preferredTimes: ['8:00 AM', '1:00 PM', '4:00 PM'],
-      location: '5.2 mi away',
-      isOnline: false
-    },
-    {
-      id: '6',
-      name: 'Lisa Thompson',
-      username: '@lisagolfer',
-      avatar: '🎯',
-      handicap: 14,
-      isAvailable: false,
-      lastPlayed: '1 week ago',
-      preferredTimes: ['11:00 AM', '2:00 PM'],
-      location: '6.8 mi away',
-      isOnline: false
-    }
-  ]);
+  // Friends will be fetched from real API
+  const [friends] = useState<Friend[]>([]);
 
   const filteredFriends = friends.filter(friend =>
     friend.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
