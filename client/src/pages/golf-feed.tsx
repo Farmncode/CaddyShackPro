@@ -168,7 +168,7 @@ export default function GolfFeed() {
         )}
         {error && (
           <div className="p-8 text-center text-red-500">
-            Failed to load posts. Using sample data.
+Failed to load posts. Please check your connection.
           </div>
         )}
         {Array.isArray(golfPosts) && golfPosts.length > 0 ? golfPosts.map((post: any) => (
