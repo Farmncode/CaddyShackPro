@@ -1,9 +1,46 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
 import { Heart, MessageCircle, Send, MoreHorizontal, Home, Search, PlusSquare, Activity, User, Camera, Play, Cloud, Calendar, Settings, MapPin } from 'lucide-react';
 
 export default function GolfFeed() {
-  // Mock social feed data - realistic golf posts
-  const [golfPosts] = useState([
+  const queryClient = useQueryClient();
+  
+  // Fetch real posts from database
+  const { data: golfPosts = [], isLoading, error } = useQuery({
+    queryKey: ['/api/posts'],
+    queryFn: async () => {
+      try {
+        const response = await fetch('/api/posts');
+        if (!response.ok) throw new Error('Failed to fetch posts');
+        return response.json();
+      } catch (error) {
+        console.error('Failed to fetch posts:', error);
+        return [];
+      }
+    }
+  });
+  
+  // Like/unlike mutation
+  const likeMutation = useMutation({
+    mutationFn: async (postId: string) => {
+      const response = await fetch(`/api/posts/${postId}/like`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include'
+      });
+      if (!response.ok) throw new Error('Failed to like post');
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/posts'] });
+    }
+  });
+  
+  // Mock social feed data for fallback
+  const [mockPosts] = useState([
     {
       id: 1,
       user: { name: "Sarah Johnson", username: "@sarahgolf", avatar: "🏌️‍♀️", handicap: 8 },
@@ -83,26 +120,42 @@ export default function GolfFeed() {
     { id: 6, user: "Local Pro", avatar: "🏆", hasNew: true }
   ]);
 
-  const [likedPosts, setLikedPosts] = useState(new Set(golfPosts.filter(p => p.isLiked).map(p => p.id)));
+  const [likedPosts, setLikedPosts] = useState(new Set());
+  
+  // Track liked posts from real data
+  useEffect(() => {
+    if (Array.isArray(golfPosts) && golfPosts.length > 0) {
+      const liked = new Set(golfPosts.filter((p: any) => p.isLiked).map((p: any) => p.id));
+      setLikedPosts(liked);
+    }
+  }, [golfPosts]);
 
-  const handleLike = (postId: number) => {
-    setLikedPosts(prev => {
-      const newLiked = new Set(prev);
-      if (newLiked.has(postId)) {
-        newLiked.delete(postId);
-      } else {
-        newLiked.add(postId);
-      }
-      return newLiked;
-    });
+  const handleLike = async (postId: string) => {
+    try {
+      await likeMutation.mutateAsync(postId);
+      // Optimistically update UI
+      setLikedPosts(prev => {
+        const newLiked = new Set(prev);
+        if (newLiked.has(postId)) {
+          newLiked.delete(postId);
+        } else {
+          newLiked.add(postId);
+        }
+        return newLiked;
+      });
+    } catch (error) {
+      console.error('Failed to like post:', error);
+    }
   };
 
-  const handleComment = (postId: number) => {
+  const handleComment = (postId: string) => {
     console.log('Comment on post:', postId);
+    // TODO: Navigate to comments page or open comments modal
   };
 
-  const handleShare = (postId: number) => {
+  const handleShare = (postId: string) => {
     console.log('Share post:', postId);
+    // TODO: Implement sharing functionality
   };
   
   return (
@@ -154,23 +207,44 @@ export default function GolfFeed() {
 
       {/* Feed */}
       <div className="pb-20">
-        {golfPosts.map((post) => (
+        {isLoading && (
+          <div className="p-8 text-center text-gray-500">
+            Loading posts...
+          </div>
+        )}
+        {error && (
+          <div className="p-8 text-center text-red-500">
+            Failed to load posts. Using sample data.
+          </div>
+        )}
+        {(Array.isArray(golfPosts) && golfPosts.length > 0 ? golfPosts : mockPosts).map((post: any) => (
           <div key={post.id} className="border-b border-gray-100">
             {/* Post Header */}
             <div className="flex items-center justify-between p-4">
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-yellow-400 to-pink-500 p-0.5">
                   <div className="w-full h-full bg-white rounded-full flex items-center justify-center text-lg">
-                    {post.user.avatar}
+                    {post.user?.profileImageUrl ? (
+                      <img src={post.user.profileImageUrl} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                    ) : (
+                      post.user?.avatar || "🏌️‍♀️"
+                    )}
                   </div>
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="font-semibold text-sm">{post.user.name}</span>
-                    <span className="text-xs text-gray-500">HCP {post.user.handicap}</span>
+                    <span className="font-semibold text-sm">
+                      {post.user?.firstName && post.user?.lastName 
+                        ? `${post.user.firstName} ${post.user.lastName}` 
+                        : post.user?.name || 'Golf Player'
+                      }
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      HCP {post.user?.handicap || post.user?.handicap || 'N/A'}
+                    </span>
                   </div>
                   <div className="text-xs text-gray-500">
-                    {post.course} • {post.timestamp}
+                    {post.location || post.course || 'Golf Course'} • {post.timestamp || 'Recently'}
                   </div>
                 </div>
               </div>
@@ -180,28 +254,38 @@ export default function GolfFeed() {
             {/* Post Image/Content Area */}
             <div className="relative">
               <div className="aspect-square bg-gradient-to-br from-green-100 to-blue-100 flex items-center justify-center text-6xl">
-                {post.image}
+                {post.mediaUrls && post.mediaUrls.length > 0 ? (
+                  <img src={post.mediaUrls[0]} alt="Post" className="w-full h-full object-cover" />
+                ) : (
+                  post.image || "🏌️‍♀️📸"
+                )}
               </div>
               
               {/* Golf Stats Overlay */}
-              <div className="absolute bottom-4 left-4 right-4">
-                <div className="bg-black bg-opacity-60 rounded-lg p-3 text-white">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-lg font-bold">Hole {post.hole}</span>
-                    <span className={`px-3 py-1 rounded-full text-sm font-bold ${
-                      post.score.includes('Eagle') ? 'bg-yellow-500' :
-                      post.score.includes('Birdie') ? 'bg-blue-500' :
-                      post.score.includes('Par') ? 'bg-green-500' : 'bg-red-500'
-                    }`}>
-                      {post.score}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div>📏 {post.distance}</div>
-                    <div>🏌️ {post.club}</div>
+              {(post.golfScore || post.hole || post.score) && (
+                <div className="absolute bottom-4 left-4 right-4">
+                  <div className="bg-black bg-opacity-60 rounded-lg p-3 text-white">
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="text-lg font-bold">
+                        {post.hole ? `Hole ${post.hole}` : (post.golfScore ? `Score: ${post.golfScore}` : 'Golf Shot')}
+                      </span>
+                      {post.score && (
+                        <span className={`px-3 py-1 rounded-full text-sm font-bold ${
+                          post.score.includes('Eagle') ? 'bg-yellow-500' :
+                          post.score.includes('Birdie') ? 'bg-blue-500' :
+                          post.score.includes('Par') ? 'bg-green-500' : 'bg-red-500'
+                        }`}>
+                          {post.score}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div>📏 {post.distance || 'Distance logged'}</div>
+                      <div>🏌️ {post.club || 'Club selected'}</div>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Action Buttons */}
@@ -243,22 +327,31 @@ export default function GolfFeed() {
 
             {/* Caption */}
             <div className="px-4 pb-2">
-              <span className="font-semibold text-sm mr-2">{post.user.username}</span>
-              <span className="text-sm">{post.content}</span>
+              <span className="font-semibold text-sm mr-2">
+                @{post.user?.username || post.user?.firstName?.toLowerCase() || 'golfer'}
+              </span>
+              <span className="text-sm">{post.content || 'Great round today!'}</span>
             </div>
 
             {/* AI Insights */}
-            <div className="px-4 pb-3">
-              <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
-                <div className="flex items-center space-x-2 mb-1">
-                  <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-                    <span className="text-white text-xs">🤖</span>
+            {(post.aiInsights || post.achievements?.length > 0) && (
+              <div className="px-4 pb-3">
+                <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                  <div className="flex items-center space-x-2 mb-1">
+                    <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+                      <span className="text-white text-xs">🤖</span>
+                    </div>
+                    <span className="text-sm font-semibold text-blue-900">AI Analysis</span>
                   </div>
-                  <span className="text-sm font-semibold text-blue-900">AI Analysis</span>
+                  <p className="text-xs text-blue-800">
+                    {post.aiInsights || 'AI analysis completed for this shot'}
+                    {post.achievements?.length > 0 && (
+                      <span className="block mt-1">🏆 {post.achievements.join(', ')}</span>
+                    )}
+                  </p>
                 </div>
-                <p className="text-xs text-blue-800">{post.aiInsights}</p>
               </div>
-            </div>
+            )}
 
             {/* Comments Preview */}
             <div className="px-4 pb-3">

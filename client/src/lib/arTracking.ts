@@ -22,7 +22,7 @@ export interface TrajectoryPrediction {
 export class ARGolfTracker {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private renderer: THREE.WebGLRenderer;
+  private renderer: THREE.WebGLRenderer | null = null;
   private arToolkit: any;
   private isTracking = false;
   private clubMarker: THREE.Object3D | null = null;
@@ -30,21 +30,36 @@ export class ARGolfTracker {
   private ballObject: THREE.Mesh | null = null;
   private lastClubPositions: THREE.Vector3[] = [];
   private maxPositionHistory = 30; // For swing velocity calculation
+  private webGLSupported = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-    this.renderer = new THREE.WebGLRenderer({ 
-      canvas,
-      alpha: true,
-      antialias: true 
-    });
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.xr.enabled = true;
+    
+    try {
+      this.renderer = new THREE.WebGLRenderer({ 
+        canvas,
+        alpha: true,
+        antialias: true 
+      });
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.xr.enabled = true;
+      this.webGLSupported = true;
+      console.log('WebGL renderer initialized successfully');
+    } catch (error) {
+      console.warn('WebGL not supported, AR features will be disabled:', error);
+      this.webGLSupported = false;
+      this.renderer = null;
+    }
   }
 
   // Initialize AR tracking system
   async initializeAR(): Promise<boolean> {
+    if (!this.webGLSupported || !this.renderer) {
+      console.warn('AR initialization skipped: WebGL not supported');
+      return false;
+    }
+
     try {
       // Check for WebXR support
       if (navigator.xr) {

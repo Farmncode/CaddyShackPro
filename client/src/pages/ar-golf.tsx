@@ -50,7 +50,17 @@ export default function ARGolf() {
   // Initialize AR when canvas is ready
   useEffect(() => {
     if (canvasRef.current && !arTrackerRef.current) {
-      arTrackerRef.current = new ARGolfTracker(canvasRef.current);
+      try {
+        arTrackerRef.current = new ARGolfTracker(canvasRef.current);
+      } catch (error) {
+        console.error('Failed to initialize AR tracker:', error);
+        setDeviceSupported(false);
+        toast({
+          title: "AR Not Available",
+          description: "3D features are not supported on this device, but other golf features work normally.",
+          variant: "destructive"
+        });
+      }
     }
   }, []);
 
