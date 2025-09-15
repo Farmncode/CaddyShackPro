@@ -1,41 +1,49 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
+import { isUnauthorizedError } from '@/lib/authUtils';
+import { useToast } from '@/hooks/use-toast';
 import { Heart, MessageCircle, Send, MoreHorizontal, Home, Search, PlusSquare, Activity, User, Camera, Play, Cloud, Calendar, Settings, MapPin } from 'lucide-react';
+import { CommentsSection } from '@/components/social-feed';
 
 export default function GolfFeed() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   
-  // Fetch real posts from database
+  // Fetch real posts from database using the default fetcher
   const { data: golfPosts = [], isLoading, error } = useQuery({
-    queryKey: ['/api/posts'],
-    queryFn: async () => {
-      try {
-        const response = await fetch('/api/posts');
-        if (!response.ok) throw new Error('Failed to fetch posts');
-        return response.json();
-      } catch (error) {
-        console.error('Failed to fetch posts:', error);
-        return [];
-      }
-    }
+    queryKey: ['/api/posts']
   });
   
-  // Like/unlike mutation
+  // Like/unlike mutation with proper auth handling
   const likeMutation = useMutation({
     mutationFn: async (postId: string) => {
-      const response = await fetch(`/api/posts/${postId}/like`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        credentials: 'include'
-      });
-      if (!response.ok) throw new Error('Failed to like post');
-      return response.json();
+      return await apiRequest('POST', `/api/posts/${postId}/like`, {});
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/posts'] });
+      toast({
+        title: "Success",
+        description: "Post liked!",
+      });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You need to log in first. Redirecting...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 1000);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to like post",
+        variant: "destructive",
+      });
     }
   });
   
@@ -121,6 +129,7 @@ export default function GolfFeed() {
   ]);
 
   const [likedPosts, setLikedPosts] = useState(new Set());
+  const [expandedComments, setExpandedComments] = useState(new Set());
   
   // Track liked posts from real data
   useEffect(() => {
@@ -149,13 +158,32 @@ export default function GolfFeed() {
   };
 
   const handleComment = (postId: string) => {
-    console.log('Comment on post:', postId);
-    // TODO: Navigate to comments page or open comments modal
+    setExpandedComments(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(postId)) {
+        newSet.delete(postId);
+      } else {
+        newSet.add(postId);
+      }
+      return newSet;
+    });
   };
 
   const handleShare = (postId: string) => {
     console.log('Share post:', postId);
     // TODO: Implement sharing functionality
+  };
+
+  const handleStoryClick = (story: any) => {
+    if (story.isOwn) {
+      // Open story creation interface
+      alert('Story creation coming soon! 📸');
+      // TODO: Navigate to story creation page
+    } else {
+      // View story
+      alert(`Viewing ${story.user}'s story! 👀`);
+      // TODO: Open story viewer
+    }
   };
   
   return (
@@ -182,12 +210,16 @@ export default function GolfFeed() {
         <div className="flex space-x-4 overflow-x-auto hide-scrollbar">
           {stories.map((story) => (
             <div key={story.id} className="flex flex-col items-center space-y-2 min-w-0">
-              <div className={`relative w-16 h-16 rounded-full p-1 ${
-                story.isOwn ? 'bg-gray-200' : 
-                story.isLive ? 'bg-gradient-to-tr from-purple-500 to-red-500' :
-                story.hasNew ? 'bg-gradient-to-tr from-yellow-400 to-pink-500' : 
-                'bg-gray-300'
-              }`}>
+              <button 
+                onClick={() => handleStoryClick(story)}
+                className={`relative w-16 h-16 rounded-full p-1 transition-transform hover:scale-105 ${
+                  story.isOwn ? 'bg-gray-200' : 
+                  story.isLive ? 'bg-gradient-to-tr from-purple-500 to-red-500' :
+                  story.hasNew ? 'bg-gradient-to-tr from-yellow-400 to-pink-500' : 
+                  'bg-gray-300'
+                }`}
+                data-testid={`button-story-${story.id}`}
+              >
                 <div className="w-full h-full bg-white rounded-full flex items-center justify-center text-2xl">
                   {story.avatar}
                 </div>
@@ -196,7 +228,7 @@ export default function GolfFeed() {
                     LIVE
                   </div>
                 )}
-              </div>
+              </button>
               <span className="text-xs text-gray-600 text-center w-16 truncate">
                 {story.user}
               </span>
@@ -355,10 +387,21 @@ export default function GolfFeed() {
 
             {/* Comments Preview */}
             <div className="px-4 pb-3">
-              <button className="text-sm text-gray-500">
-                View all {post.comments} comments
+              <button 
+                onClick={() => handleComment(post.id)}
+                className="text-sm text-gray-500"
+                data-testid={`button-view-comments-${post.id}`}
+              >
+                {expandedComments.has(post.id) ? 'Hide' : 'View all'} {post.comments} comments
               </button>
             </div>
+
+            {/* Comments Section */}
+            {expandedComments.has(post.id) && (
+              <div className="px-4 pb-3">
+                <CommentsSection postId={post.id} />
+              </div>
+            )}
           </div>
         ))}
       </div>

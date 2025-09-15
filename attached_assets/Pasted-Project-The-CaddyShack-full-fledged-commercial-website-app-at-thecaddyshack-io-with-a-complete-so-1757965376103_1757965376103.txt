@@ -1,0 +1,208 @@
+Project: The CaddyShack — full-fledged commercial website/app at thecaddyshack.io with a complete social platform + golf caddy marketplace, AI Caddy stubs, tee-time integration stubs, and paywalls. Build it end-to-end, production-ready on Replit Deployments.
+
+0) Core Objectives
+	•	Ship a fully working, scalable web app with:
+	•	User auth & profiles, social feed, posts, comments, likes, follows.
+	•	Messaging (realtime), notifications, search, and media uploads.
+	•	Caddy marketplace: caddy profiles, availability, hourly rate, course tags, booking flow.
+	•	Tee time search (stubbed provider), booking request flow, order history.
+	•	Payments & subscriptions (Stripe) with tiers: Free, Plus, Pro; creator payouts enabled.
+	•	AI Caddy feature (stub): chat UI + strategy suggestions (mock model + interface for future swap).
+	•	Admin & Trust/Safety dashboards (user/content moderation, reports, refunds).
+	•	Analytics, SEO, accessibility, unit/integration/e2e tests.
+	•	Production deployment via Replit (Nix) with environment secrets.
+	•	Deliver clean docs, scripts, seeds, and a clickable demo tour.
+
+1) Tech Stack (opinionated)
+	•	Frontend/Fullstack: Next.js 14 (App Router) + TypeScript + React Server Components
+	•	Styling: Tailwind CSS + shadcn/ui + Radix
+	•	State/Forms: React Query (TanStack) + Zod + React Hook Form
+	•	Realtime: Socket.IO (for chat & live notifications) + Server Actions
+	•	API: Next.js route handlers (/app/api/*) + REST (documented with OpenAPI)
+	•	DB: PostgreSQL + Prisma ORM (PlanetScale alternative not needed)
+	•	Auth: NextAuth (with Email/Password + OAuth: Apple, Google) or Clerk (toggle via ENV flag)
+	•	Payments: Stripe (subscriptions + Connect Payouts for caddies)
+	•	Storage: UploadThing or S3-compatible (Replit Disk acceptable for dev, S3 in prod)
+	•	Search: PostgreSQL full-text for MVP; expose a provider interface to swap in Meilisearch later
+	•	Email: Resend (transactional) with branded templates
+	•	Feature Flags: simple DB table + hook
+	•	Validation & Security: Zod, rate-limits (Upstash Redis or DB-backed), Helmet headers
+	•	Testing: Vitest + Playwright (e2e) + Testing Library; seed + mock data
+	•	CI/CD: Replit Deployments + build/test pipeline
+	•	Observability: OpenTelemetry hooks + Sentry (errors) + Logtail/BetterStack (logs)
+	•	Analytics & SEO: PostHog (events, funnels), sitemap, robots.txt, OG tags
+
+2) Domain & Config
+	•	App name: The CaddyShack
+	•	Primary domain: thecaddyshack.io
+	•	Envs (create .env.example and use Replit Secrets):
+	•	DATABASE_URL=postgres://…
+	•	NEXTAUTH_SECRET=… (if using NextAuth)
+	•	AUTH_PROVIDER=nextauth|clerk
+	•	CLERK_PUBLISHABLE_KEY=… / CLERK_SECRET_KEY=… (if Clerk)
+	•	STRIPE_SECRET_KEY=…
+	•	STRIPE_WEBHOOK_SECRET=…
+	•	STRIPE_PRICE_PLUS=price_…
+	•	STRIPE_PRICE_PRO=price_…
+	•	STRIPE_CONNECT_ACCOUNT_COUNTRY=US
+	•	UPLOADTHING_SECRET=… (or S3 keys)
+	•	RESEND_API_KEY=…
+	•	NEXT_PUBLIC_APP_URL=https://thecaddyshack.io
+	•	REDIS_URL=… (if using Upstash, else fallback to DB rate-limits)
+	•	AI_CADDY_PROVIDER=stub (interface for future model swap)
+	•	TEE_TIME_PROVIDER=stub (GolfNow/GolfCourseAPI adapter can be swapped later)
+	•	POSTHOG_API_KEY=…
+	•	SENTRY_DSN=…
+
+3) Key Features & Flows
+
+3.1 Auth & Profiles
+	•	Email/password + OAuth (Apple, Google).
+	•	Required onboarding: display name, handle, location, handicap (optional), golfer or caddy toggle.
+	•	Profile: avatar, banner, bio, links, favorite courses, handicap, stats.
+	•	Follow/unfollow; privacy settings; block/report users.
+
+3.2 Social Platform
+	•	Feed: global, following, nearby (geo-aware).
+	•	Post types: text, photo, short video (<=60s), poll.
+	•	Interactions: like, comment, repost/share, report.
+	•	Hashtags & course tags; linkify course pages.
+	•	Media upload with responsive images and video transcoding queue (stub).
+	•	Notifications: new follower, like, comment, DM, booking updates.
+
+3.3 Messaging (Realtime)
+	•	1:1 and group chats; read receipts; typing indicators.
+	•	Attachments (images).
+	•	Push-like in-app toasts + badge counts.
+
+3.4 Caddy Marketplace
+	•	Caddy profile: hourly rate, courses known, rating/reviews, verifications (ID placeholder), schedule.
+	•	Availability calendar; booking request -> hold -> confirm -> pay (Stripe).
+	•	Chat auto-thread created upon booking request.
+	•	Reviews after completed round; dispute flow stub.
+
+3.5 Tee Times (Provider Stub)
+	•	Search by location/course/date/time window.
+	•	Return mock inventory now; define adapter interface so GolfNow or GolfCourseAPI can be plugged in later.
+	•	Store user’s selection & tie to caddy booking flow.
+
+3.6 AI Caddy (Stubbed Provider)
+	•	Chat UI inside a round session: course conditions, wind, yardage inputs, suggested club & line.
+	•	“What’s my play?” one-tap prompts.
+	•	Provider interface that today returns deterministic mock responses; expose a single function getAdvice(context) to be swapped with a real model.
+
+3.7 Payments & Subscriptions
+	•	Stripe subscriptions for players: Free, Plus, Pro.
+	•	Plus unlocks enhanced feed, longer videos, advanced search.
+	•	Pro unlocks AI Caddy during rounds, advanced analytics, ad-free.
+	•	Stripe Connect for caddies (payouts).
+	•	Invoices, receipts, refunds in Admin.
+	•	Webhooks: subscription change, payment_success, payout.
+
+3.8 Admin + Trust & Safety
+	•	Admin panel (role-based): user search, content moderation queue, reports, refunds, feature flags, system health.
+	•	Trust & Safety: report reasons, escalation, rate-limits, shadowban, IP/device notes.
+
+3.9 Discoverability & Growth
+	•	Public course pages aggregating posts, caddies, rankings.
+	•	SEO metadata, sitemap generation, OG images per page.
+	•	Email onboarding + notification preferences.
+
+4) Data Model (Prisma — minimum)
+	•	User(id, handle unique, email unique, name, role, isCaddy bool, stripeCustomerId, stripeConnectId, bio, location, handicap, avatarUrl, bannerUrl, createdAt)
+	•	Follow(id, followerId -> User, followingId -> User, createdAt)
+	•	Post(id, authorId, body, mediaUrl[], type enum, courseTagId?, visibility, likeCount, commentCount, createdAt)
+	•	Comment(id, postId, authorId, body, createdAt)
+	•	Like(id, postId, userId, createdAt)
+	•	MessageThread(id, isGroup, createdAt)
+	•	ThreadMember(threadId, userId, role, joinedAt)
+	•	Message(id, threadId, senderId, body, mediaUrl?, createdAt)
+	•	Notification(id, userId, type enum, entityType, entityId, readAt?, createdAt)
+	•	Course(id, name, location, slug, createdAt)
+	•	CaddyProfile(userId PK, hourlyRate, ratingAvg, reviewCount, bio, courseTags[], verificationStatus, calendarJson)
+	•	Booking(id, playerId, caddyId, courseId, teeTimeAt, status enum, priceCents, currency, createdAt)
+	•	Review(id, bookingId, rating, body, createdAt)
+	•	Subscription(id, userId, tier enum, status, currentPeriodEnd)
+	•	Report(id, reporterId, targetType, targetId, reason, status, createdAt)
+	•	FeatureFlag(key unique, enabled, payloadJson)
+	•	AuditLog(id, actorId, action, targetType, targetId, metaJson, createdAt)
+
+Run prisma migrate dev and generate seeds for demo data (users, posts, courses, caddies, sample bookings, chats).
+
+5) Routes / Screens (App Router)
+	•	/ Home feed (tabs: For You, Following, Nearby)
+	•	/auth/* Sign in/up, OAuth callbacks
+	•	/onboarding
+	•	/u/[handle] Profile + tabs (Posts, About, Reviews)
+	•	/messages Threads list + /messages/[id] chat view (Socket.IO)
+	•	/post/[id]
+	•	/create Composer (text/photo/video/poll)
+	•	/courses list + /course/[slug]
+	•	/caddies directory + filters
+	•	/caddy/[handle] caddy profile + Book button + calendar
+	•	/book/[caddyHandle] booking flow (tee time -> confirm -> pay)
+	•	/ai-caddy demo chat (requires Pro)
+	•	/settings account, notifications, payments, subscription
+	•	/admin (role protected): moderation, refunds, flags, health
+	•	System: /sitemap.xml, /robots.txt, /api/* for REST endpoints
+
+6) Security & Compliance
+	•	CSRF, session hardening, strong password policy, 2FA optional.
+	•	Rate limits on auth, posts, messages.
+	•	Content filtering for images (stub interface).
+	•	GDPR/CCPA pages: Privacy, Terms, Cookie banner.
+
+7) Testing & Tooling
+	•	Vitest unit tests for utils/services.
+	•	Playwright e2e covering: auth, posting, follow, DM, booking, checkout, subscription upgrade.
+	•	Seed script to auto-create demo users & flows; a demoTour.md with click-through steps.
+
+8) DevEx & Scripts
+	•	npm run dev local
+	•	npm run build && npm run start prod
+	•	npm run prisma:migrate, npm run prisma:seed
+	•	npm run test, npm run test:e2e
+	•	npm run lint, npm run typecheck
+	•	npm run generate:openapi export OpenAPI JSON for /api
+
+9) Deployment on Replit
+	•	Use Replit Deployments with a Nix-based environment.
+	•	Provide replit.nix for Node 20 + OpenSSL, FFmpeg (for future transcoding), and pkg-config.
+	•	Include a deploy.md explaining:
+	1.	Add Secrets from .env.example.
+	2.	Provision Replit PostgreSQL or external managed Postgres.
+	3.	Run migrations & seeds in a deploy hook.
+	4.	Configure Stripe webhook URL /api/stripe/webhook.
+	5.	Point thecaddyshack.io DNS to the Replit deployment target (document A/AAAA or CNAME per Replit’s instructions).
+	•	Healthcheck endpoint /api/health.
+
+10) Definition of Done (non-negotiable)
+	•	New user can:
+	1.	Sign up (email or OAuth), onboard, and create a profile.
+	2.	Create posts with images; see feed update in real time; like/comment.
+	3.	Follow another user and see “Following” feed.
+	4.	Open a chat, send/receive messages in real time with typing indicators.
+	5.	Upgrade to Plus/Pro (Stripe test), see entitlements change immediately.
+	6.	Browse caddies, view profile, request a booking, complete a Stripe test payment.
+	7.	Receive notifications for follows/likes/comments/DMs/booking events.
+	8.	Use AI Caddy (stub) chat if Pro tier is active.
+	•	Admin can:
+	•	Moderate reported content, refund a test charge, toggle feature flags.
+	•	CI passes: build, typecheck, unit tests, e2e smoke on Replit.
+	•	Lighthouse: Performance ≥ 85, Accessibility ≥ 90 on key pages.
+	•	Docs present: README.md, deploy.md, demoTour.md, API reference (OpenAPI).
+
+11) Nice-to-Haves (implement if time allows)
+	•	PWA installability + offline shell for feed.
+	•	Basic i18n scaffolding.
+	•	Simple course leaderboard widget.
+
+Now generate the repository, all source files, Prisma schema & migrations, seeds, tests, Nix config, and deployment configuration accordingly. When done:
+	1.	Print the final folder tree.
+	2.	Print the exact commands I need to run on Replit.
+	3.	Print the URL for the healthcheck once deployed.
+	4.	Remind me which ENV secrets must be set before go-live.
+
+⸻
+
+If anything above conflicts with Replit’s templates, resolve it in favor of a successful Replit Deployments launch. Use stubs where external API access is pending, but keep interfaces clean so we can swap real providers later.

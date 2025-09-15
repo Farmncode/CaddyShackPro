@@ -35,7 +35,7 @@ interface Comment {
   };
 }
 
-function CommentsSection({ postId }: { postId: string }) {
+export function CommentsSection({ postId }: { postId: string }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [newComment, setNewComment] = useState("");

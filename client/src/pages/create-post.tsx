@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { ArrowLeft, Camera, MapPin, Users, Target, TrendingUp, Upload, Image as ImageIcon } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
+import { isUnauthorizedError } from '@/lib/authUtils';
+import { useToast } from '@/hooks/use-toast';
+import { useLocation } from 'wouter';
 
 export default function CreatePost() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
   const [content, setContent] = useState('');
   const [course, setCourse] = useState('');
   const [hole, setHole] = useState('');
@@ -50,14 +59,58 @@ export default function CreatePost() {
     }
   };
 
-  const handlePost = () => {
-    if (content && course && hole && score) {
-      // In a real app, this would upload to the backend
-      alert('Post shared to your golf feed! 🏌️‍♂️');
-      window.location.href = '/';
-    } else {
-      alert('Please fill in all required fields');
+  // Create post mutation with proper auth handling
+  const createPostMutation = useMutation({
+    mutationFn: async (postData: any) => {
+      return await apiRequest('POST', '/api/posts', postData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/posts'] });
+      toast({
+        title: "Success! 🏌️‍♂️",
+        description: "Your post has been shared to the golf feed!",
+      });
+      setLocation('/');
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You need to log in first. Redirecting...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 1000);
+        return;
+      }
+      toast({
+        title: "Error",
+        description: "Failed to create post. Please try again.",
+        variant: "destructive",
+      });
     }
+  });
+
+  const handlePost = async () => {
+    if (!content || !course || !score) {
+      toast({
+        title: "Missing Information",
+        description: "Please fill in content, course, and score",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const postData = {
+      content,
+      location: course,
+      golfScore: parseInt(score.match(/-?\d+/)?.[0] || '0'),
+      mediaUrls: photo ? [photo] : [],
+      mediaTypes: photo ? ['image'] : []
+    };
+
+    createPostMutation.mutate(postData);
   };
 
   return (
@@ -67,7 +120,7 @@ export default function CreatePost() {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <button 
-              onClick={() => window.location.href = '/'}
+              onClick={() => setLocation('/')}
               className="p-2 hover:bg-gray-100 rounded-full"
             >
               <ArrowLeft className="h-6 w-6 text-gray-700" />
