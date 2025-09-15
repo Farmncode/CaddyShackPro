@@ -87,7 +87,7 @@ export class ARGolfTracker {
         optionalFeatures: ['dom-overlay'],
       });
 
-      if (session) {
+      if (session && this.renderer) {
         await this.renderer.xr.setSession(session);
         this.isTracking = true;
         this.startARLoop();
@@ -384,7 +384,9 @@ export class ARGolfTracker {
           this.updateVisualization(prediction);
         }
         
-        this.renderer.render(this.scene, this.camera);
+        if (this.renderer) {
+          this.renderer.render(this.scene, this.camera);
+        }
       }
     };
     animate();
