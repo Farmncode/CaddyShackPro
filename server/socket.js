@@ -3,7 +3,7 @@ import { Server } from 'socket.io'
 import next from 'next'
 
 const dev = process.env.NODE_ENV !== 'production'
-const hostname = 'localhost'
+const hostname = '0.0.0.0'
 const port = process.env.PORT || 5000
 
 const app = next({ dev, hostname, port })
@@ -14,7 +14,7 @@ app.prepare().then(() => {
   
   const io = new Server(httpServer, {
     cors: {
-      origin: process.env.SOCKET_ORIGIN || `http://localhost:${port}`,
+      origin: process.env.SOCKET_ORIGIN || "*",
       methods: ["GET", "POST"]
     }
   })
@@ -46,7 +46,7 @@ app.prepare().then(() => {
       console.error(err)
       process.exit(1)
     })
-    .listen(port, () => {
+    .listen(port, hostname, () => {
       console.log(`> Ready on http://${hostname}:${port}`)
     })
 })
