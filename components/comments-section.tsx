@@ -101,7 +101,7 @@ export function CommentsSection({ postId }: CommentsSectionProps) {
       {session && (
         <form onSubmit={handleSubmit} className="flex items-center space-x-2">
           <Avatar className="w-6 h-6">
-            <AvatarImage src={session.user?.image} />
+            <AvatarImage src={session.user?.image || undefined} />
             <AvatarFallback className="text-xs">
               {session.user?.name?.charAt(0) || "U"}
             </AvatarFallback>
