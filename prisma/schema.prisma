@@ -1,0 +1,408 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model - core user entity
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  handle            String?   @unique
+  name              String?
+  firstName         String?
+  lastName          String?
+  role              String    @default("user")
+  isCaddy           Boolean   @default(false)
+  stripeCustomerId  String?
+  stripeConnectId   String?
+  bio               String?
+  location          String?
+  handicap          Float?
+  avatarUrl         String?
+  bannerUrl         String?
+  profileImageUrl   String?
+  
+  // Stats
+  totalRoundsPlayed Int       @default(0)
+  averageScore      Float?
+  bestScore         Int?
+  followersCount    Int       @default(0)
+  followingCount    Int       @default(0)
+  postsCount        Int       @default(0)
+  
+  // Social
+  posts             Post[]
+  comments          Comment[]
+  likes             Like[]
+  followers         Follow[]  @relation("UserFollowers")
+  following         Follow[]  @relation("UserFollowing")
+  
+  // Messaging
+  sentMessages      Message[] @relation("MessageSender")
+  threadMembers     ThreadMember[]
+  
+  // Bookings
+  caddyBookings     Booking[] @relation("CaddyBookings")
+  playerBookings    Booking[] @relation("PlayerBookings")
+  
+  // Caddy profile
+  caddyProfile      CaddyProfile?
+  
+  // Subscription
+  subscription      Subscription?
+  
+  // Notifications
+  notifications     Notification[]
+  
+  // Reports
+  reportsGiven      Report[]  @relation("ReportGiver")
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("users")
+}
+
+// Follow relationship
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  follower    User     @relation("UserFollowers", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("UserFollowing", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+  @@map("follows")
+}
+
+// Post model - social media posts
+model Post {
+  id           String    @id @default(cuid())
+  authorId     String
+  body         String?
+  content      String?
+  mediaUrl     String[]
+  mediaTypes   String[]
+  type         PostType  @default(TEXT)
+  courseTagId  String?
+  courseTag    Course?   @relation(fields: [courseTagId], references: [id])
+  location     String?
+  golfScore    Int?
+  visibility   Visibility @default(PUBLIC)
+  likeCount    Int       @default(0)
+  commentCount Int       @default(0)
+  shareCount   Int       @default(0)
+  
+  author       User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments     Comment[]
+  likes        Like[]
+  
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("posts")
+}
+
+// Comment model
+model Comment {
+  id       String @id @default(cuid())
+  postId   String
+  authorId String
+  body     String
+  
+  post     Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+
+  @@map("comments")
+}
+
+// Like model
+model Like {
+  id     String @id @default(cuid())
+  postId String
+  userId String
+  
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+  @@map("likes")
+}
+
+// Message Thread model
+model MessageThread {
+  id        String         @id @default(cuid())
+  isGroup   Boolean        @default(false)
+  name      String?
+  members   ThreadMember[]
+  messages  Message[]
+  createdAt DateTime       @default(now())
+
+  @@map("message_threads")
+}
+
+// Thread Member model
+model ThreadMember {
+  threadId String
+  userId   String
+  role     String         @default("member")
+  joinedAt DateTime       @default(now())
+  
+  thread   MessageThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@map("thread_members")
+}
+
+// Message model
+model Message {
+  id       String        @id @default(cuid())
+  threadId String
+  senderId String
+  body     String
+  mediaUrl String?
+  
+  thread   MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender   User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime     @default(now())
+
+  @@map("messages")
+}
+
+// Notification model
+model Notification {
+  id         String            @id @default(cuid())
+  userId     String
+  type       NotificationType
+  entityType String
+  entityId   String
+  readAt     DateTime?
+  data       Json?
+  
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt  DateTime          @default(now())
+
+  @@map("notifications")
+}
+
+// Course model
+model Course {
+  id       String    @id @default(cuid())
+  name     String
+  location String
+  slug     String    @unique
+  city     String?
+  state    String?
+  zipCode  String?
+  latitude Float?
+  longitude Float?
+  imageUrl String?
+  rating   Float?
+  price    Float?
+  holes    Int       @default(18)
+  difficulty String?
+  phoneNumber String?
+  website  String?
+  amenities String[]
+  courseType String?
+  driveTimeMinutes Int?
+  isOpen   Boolean   @default(true)
+  
+  posts    Post[]
+  bookings Booking[]
+  
+  createdAt DateTime @default(now())
+
+  @@map("courses")
+}
+
+// Caddy Profile model
+model CaddyProfile {
+  userId           String   @id
+  hourlyRate       Float
+  ratingAvg        Float    @default(0)
+  reviewCount      Int      @default(0)
+  bio              String?
+  courseTags       String[]
+  verificationStatus String @default("pending")
+  calendarJson     Json?
+  experience       String?
+  specialties      String[]
+  availableCourses String[]
+  currentLatitude  Float?
+  currentLongitude Float?
+  serviceRadius    Int      @default(25)
+  isAvailable      Boolean  @default(true)
+  isOnline         Boolean  @default(false)
+  totalEarnings    Float    @default(0)
+  platformFeeRate  Float    @default(0.15)
+  
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings         Booking[]
+  reviews          Review[]
+  
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("caddy_profiles")
+}
+
+// Booking model
+model Booking {
+  id           String        @id @default(cuid())
+  playerId     String
+  caddyId      String
+  courseId     String?
+  teeTimeAt    DateTime
+  status       BookingStatus @default(PENDING)
+  priceCents   Int
+  currency     String        @default("USD")
+  notes        String?
+  
+  player       User          @relation("PlayerBookings", fields: [playerId], references: [id])
+  caddy        User          @relation("CaddyBookings", fields: [caddyId], references: [id])
+  caddyProfile CaddyProfile  @relation(fields: [caddyId], references: [userId], map: "booking_caddy_profile_fkey")
+  course       Course?       @relation(fields: [courseId], references: [id])
+  review       Review?
+  
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@map("bookings")
+}
+
+// Review model
+model Review {
+  id        String  @id @default(cuid())
+  bookingId String  @unique
+  caddyId   String
+  rating    Int
+  body      String?
+  
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  caddy     CaddyProfile @relation(fields: [caddyId], references: [userId])
+  
+  createdAt DateTime @default(now())
+
+  @@map("reviews")
+}
+
+// Subscription model
+model Subscription {
+  id                String           @id @default(cuid())
+  userId            String           @unique
+  tier              SubscriptionTier @default(FREE)
+  status            String
+  currentPeriodEnd  DateTime?
+  stripeSubscriptionId String?
+  
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@map("subscriptions")
+}
+
+// Report model
+model Report {
+  id         String       @id @default(cuid())
+  reporterId String
+  targetType String
+  targetId   String
+  reason     String
+  status     ReportStatus @default(PENDING)
+  
+  reporter   User         @relation("ReportGiver", fields: [reporterId], references: [id])
+  
+  createdAt  DateTime     @default(now())
+
+  @@map("reports")
+}
+
+// Feature Flag model
+model FeatureFlag {
+  key         String  @id
+  enabled     Boolean @default(false)
+  payloadJson Json?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("feature_flags")
+}
+
+// Audit Log model
+model AuditLog {
+  id         String @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  metaJson   Json?
+  
+  createdAt  DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+// Enums
+enum PostType {
+  TEXT
+  PHOTO
+  VIDEO
+  POLL
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+  FOLLOWERS_ONLY
+}
+
+enum NotificationType {
+  LIKE
+  COMMENT
+  FOLLOW
+  MESSAGE
+  BOOKING_REQUEST
+  BOOKING_CONFIRMED
+  BOOKING_CANCELLED
+  PAYMENT_RECEIVED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum SubscriptionTier {
+  FREE
+  PLUS
+  PRO
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
