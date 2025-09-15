@@ -294,7 +294,7 @@ export class DatabaseStorage implements IStorage {
     const postsWithUsers = await db
       .select()
       .from(posts)
-      .leftJoin(users, eq(posts.userId, users.id))
+      .leftJoin(users, eq(posts.authorId, users.id))
       .orderBy(desc(posts.createdAt));
 
     return postsWithUsers.map(row => ({
@@ -312,7 +312,7 @@ export class DatabaseStorage implements IStorage {
         postsCount: sql`${users.postsCount} + 1`,
         updatedAt: new Date()
       })
-      .where(eq(users.id, postData.userId));
+      .where(eq(users.id, postData.authorId));
     
     return post;
   }

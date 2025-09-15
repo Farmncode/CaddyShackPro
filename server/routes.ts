@@ -76,7 +76,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const postData = insertPostSchema.parse({
         ...req.body,
-        userId: req.user.claims.sub,
+        authorId: req.user.claims.sub,
       });
       const post = await storage.createPost(postData);
       res.json(post);
