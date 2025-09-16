@@ -96,6 +96,16 @@ function Router() {
 }
 
 function App() {
+  console.log("App component rendering");
+  return (
+    <div style={{ padding: "20px", background: "white", color: "black" }}>
+      <h1>Hello - React is mounting!</h1>
+      <p>This confirms React is working</p>
+    </div>
+  );
+  
+  // Temporarily commented out to test mounting
+  /*
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -108,6 +118,7 @@ function App() {
       </ThemeProvider>
     </QueryClientProvider>
   );
+  */
 }
 
 export default App;
