@@ -67,7 +67,7 @@ export function CommentsSection({ postId }: { postId: string }) {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/auth/signin";
+          window.location.href = "/api/login";
         }, 500);
         return;
       }
@@ -179,7 +179,7 @@ export default function SocialFeed() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/auth/signin";
+          window.location.href = "/api/login";
         }, 500);
         return;
       }
@@ -214,7 +214,7 @@ export default function SocialFeed() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/auth/signin";
+          window.location.href = "/api/login";
         }, 500);
         return;
       }

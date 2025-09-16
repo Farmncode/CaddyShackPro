@@ -35,7 +35,7 @@ export default function GolfFeed() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/auth/signin";
+          window.location.href = "/api/login";
         }, 1000);
         return;
       }
