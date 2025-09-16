@@ -373,7 +373,7 @@ export class WeatherService {
   // Comfort scoring (feels like temp, humidity, UV)
   private scoreComfort(feelsLike: number, humidity: number, uvIndex: number): { score: number; reason: string } {
     let score = 100;
-    let reasons = [];
+    const reasons = [];
 
     // Feels like temperature
     if (feelsLike < 50 || feelsLike > 85) score -= 20;

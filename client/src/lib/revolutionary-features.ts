@@ -73,8 +73,8 @@ export class Advanced3DPhysics {
     const dt = 0.01; // 10ms intervals for smooth animation
     const maxTime = 8; // 8 seconds max flight time
     
-    let position = { x: 0, y: 0, z: 1.2 }; // Starting 1.2m high
-    let velocity = { ...initialVelocity };
+    const position = { x: 0, y: 0, z: 1.2 }; // Starting 1.2m high
+    const velocity = { ...initialVelocity };
     
     for (let t = 0; t < maxTime; t += dt) {
       // Magnus force calculation

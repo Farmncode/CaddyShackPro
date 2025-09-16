@@ -232,7 +232,7 @@ export function BallTracer() {
       }
       
       // Optimized for minimal lag and both orientations
-      let constraints = {
+      const constraints = {
         video: { 
           facingMode: currentCamera === 'front' ? 'user' : 'environment',
           width: { ideal: 854, min: 640 },      // Much lower resolution to eliminate lag
@@ -1218,8 +1218,8 @@ export function BallTracer() {
     const gravity = 9.81;
     
     // Calculate initial velocity components from recent trajectory
-    let vx = velocity * 0.8; // Horizontal component
-    let vy = velocity * 0.6; // Vertical component
+    const vx = velocity * 0.8; // Horizontal component
+    const vy = velocity * 0.6; // Vertical component
     
     for (let i = 0; i < timeSteps; i++) {
       const t = i * dt;
