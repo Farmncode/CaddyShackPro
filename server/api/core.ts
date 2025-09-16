@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { ExperimentEngine } from './experiments.js';
 import { ProductSignalsAnalyzer } from './signals.js';
 import { ImprovementGenerator } from './improvements.js';
+import { AutonomousFeatureGenerator } from './autonomous-features.js';
 import { FeatureFlagManager } from '../adm/flags';
 import { adm } from '../adm/core';
 
@@ -118,17 +119,20 @@ export class APICore extends EventEmitter {
   private experimentsEngine: ExperimentEngine;
   private signalsAnalyzer: ProductSignalsAnalyzer;
   private improvementGenerator: ImprovementGenerator;
+  private featureGenerator: AutonomousFeatureGenerator;
   private featureFlags: FeatureFlagManager;
   
   private activeOpportunities = new Map<string, ProductOpportunity>();
   private activeImprovements = new Map<string, Improvement>();
   private completedImprovements: Improvement[] = [];
+  private cycleCount = 0;
 
   constructor() {
     super();
     this.experimentsEngine = new ExperimentEngine();
     this.signalsAnalyzer = new ProductSignalsAnalyzer();
     this.improvementGenerator = new ImprovementGenerator();
+    this.featureGenerator = new AutonomousFeatureGenerator();
     this.featureFlags = new FeatureFlagManager();
     
     this.setupEventHandlers();
@@ -181,18 +185,88 @@ export class APICore extends EventEmitter {
         await this.processOpportunity(opportunity, signals);
       }
       
+      // Generate killer features deterministically every 12 cycles (1 hour)
+      if (this.cycleCount % 12 === 0) {
+        // Only if code quality is good enough
+        const codeHealthGood = await this.checkCodeQualityGate();
+        if (codeHealthGood) {
+          await this.generateKillerFeatures();
+        } else {
+          console.log('🚫 API: Blocking feature generation due to poor code quality');
+        }
+      }
+      
       // Check running experiments
       await this.checkRunningExperiments();
+      
+      this.cycleCount++;
       
       this.emit('cycle-completed', {
         signals,
         opportunities: opportunities.length,
-        activeImprovements: this.activeImprovements.size
+        activeImprovements: this.activeImprovements.size,
+        cycleNumber: this.cycleCount
       });
       
     } catch (error) {
       console.error('🚀 API: Error in improvement cycle:', error);
       this.emit('cycle-error', error);
+    }
+  }
+
+  private async generateKillerFeatures(): Promise<void> {
+    console.log('🚀 API: Generating autonomous killer features...');
+    
+    try {
+      const killerFeatures = await this.featureGenerator.generateKillerFeatures();
+      
+      // Automatically implement high-priority, low-risk features
+      const autoImplementableFeatures = killerFeatures.filter((feature: any) => 
+        feature.priority >= 8 && 
+        feature.implementation.complexity === 'low' &&
+        feature.businessImpact.retention > 50
+      );
+
+      for (const feature of autoImplementableFeatures) {
+        console.log(`🛠️ API: Auto-implementing killer feature: ${feature.name}`);
+        const success = await this.featureGenerator.implementFeature(feature.id);
+        
+        if (success) {
+          console.log(`✅ API: Successfully implemented killer feature: ${feature.name}`);
+          console.log(`📈 API: Expected impact - Revenue: +${feature.businessImpact.revenue}%, Retention: +${feature.businessImpact.retention}%, Engagement: +${feature.businessImpact.engagement}%`);
+        }
+      }
+    } catch (error) {
+      console.error('🚀 API: Error generating killer features:', error);
+    }
+  }
+
+  private async checkCodeQualityGate(): Promise<boolean> {
+    try {
+      // Get latest code health from ADM
+      const codeHealth = await adm.getCodeHealth();
+      
+      if (!codeHealth) {
+        console.warn('🚫 API: No code health data available - blocking deployment');
+        return false;
+      }
+
+      console.log(`🔍 API: Code quality gate check - Score: ${codeHealth.score}/100 (${codeHealth.overall})`);
+      
+      // Quality gates: Minimum 75 score and no critical issues
+      const hasQualityIssues = codeHealth.overall === 'critical' || codeHealth.overall === 'poor';
+      const criticalIssues = codeHealth.issues.filter(i => i.severity === 'critical').length;
+      
+      if (hasQualityIssues || criticalIssues > 0 || codeHealth.score < 75) {
+        console.log(`🚫 API: Quality gate FAILED - Critical: ${criticalIssues}, Score: ${codeHealth.score}`);
+        return false;
+      }
+      
+      console.log(`✅ API: Quality gate PASSED - Safe to proceed with feature deployment`);
+      return true;
+    } catch (error) {
+      console.error('🚫 API: Error checking quality gate:', error);
+      return false; // Fail safe
     }
   }
 

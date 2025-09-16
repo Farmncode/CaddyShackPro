@@ -4,6 +4,7 @@ import { HealthMonitor } from './health';
 import { AutoRemediator } from './remediation';
 import { FeatureFlagManager } from './flags';
 import { RollbackManager } from './rollback';
+import { CodeQualityMonitor } from './code-quality-monitor';
 
 export enum OperatingMode {
   OBSERVE = 'observe',
@@ -65,6 +66,7 @@ export class ADMCore extends EventEmitter {
   private remediator: AutoRemediator;
   private featureFlags: FeatureFlagManager;
   private rollbackManager: RollbackManager;
+  private codeQualityMonitor: CodeQualityMonitor;
   
   private activeIssues = new Map<string, Issue>();
   private appliedFixes = new Map<string, Fix>();
@@ -76,6 +78,7 @@ export class ADMCore extends EventEmitter {
     this.remediator = new AutoRemediator();
     this.featureFlags = new FeatureFlagManager();
     this.rollbackManager = new RollbackManager();
+    this.codeQualityMonitor = new CodeQualityMonitor();
     
     this.setupEventHandlers();
   }
@@ -88,6 +91,10 @@ export class ADMCore extends EventEmitter {
     
     // Start telemetry collection
     await this.telemetry.start();
+    
+    // Start 24/7 code quality monitoring
+    await this.codeQualityMonitor.start();
+    console.log('🔍 ADM: 24/7 code quality monitoring enabled');
     
     // Begin continuous monitoring
     this.monitoringInterval = setInterval(() => {
@@ -108,6 +115,7 @@ export class ADMCore extends EventEmitter {
     }
     
     await this.telemetry.stop();
+    await this.codeQualityMonitor.stop();
     this.emit('stopped');
   }
 
@@ -409,6 +417,10 @@ export class ADMCore extends EventEmitter {
   }
 
   // Public API for monitoring
+  public async getCodeHealth(): Promise<any> {
+    return this.codeQualityMonitor.getLatestCodeHealth();
+  }
+
   public getStatus() {
     return {
       mode: this.mode,
