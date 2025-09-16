@@ -331,7 +331,7 @@ export class DatabaseStorage implements IStorage {
       
       // Update post like count
       await db.update(posts)
-        .set({ likes: sql`${posts.likes} - 1`, updatedAt: new Date() })
+        .set({ likeCount: sql`${posts.likeCount} - 1`, updatedAt: new Date() })
         .where(eq(posts.id, postId));
       
       return null;
@@ -341,7 +341,7 @@ export class DatabaseStorage implements IStorage {
       
       // Update post like count
       await db.update(posts)
-        .set({ likes: sql`${posts.likes} + 1`, updatedAt: new Date() })
+        .set({ likeCount: sql`${posts.likeCount} + 1`, updatedAt: new Date() })
         .where(eq(posts.id, postId));
       
       return newLike;
@@ -357,7 +357,7 @@ export class DatabaseStorage implements IStorage {
     
     // Update post comment count
     await db.update(posts)
-      .set({ comments: sql`${posts.comments} + 1`, updatedAt: new Date() })
+      .set({ commentCount: sql`${posts.commentCount} + 1`, updatedAt: new Date() })
       .where(eq(posts.id, commentData.postId));
     
     return comment;
@@ -460,7 +460,7 @@ export class DatabaseStorage implements IStorage {
 
     return bookingsWithCourses.map(row => ({
       ...row.tee_time_bookings,
-      course: row.golf_courses
+      course: row.courses
     }));
   }
 
@@ -475,7 +475,7 @@ export class DatabaseStorage implements IStorage {
 
     return {
       ...bookingWithCourse.tee_time_bookings,
-      course: bookingWithCourse.golf_courses
+      course: bookingWithCourse.courses
     };
   }
 
@@ -829,7 +829,7 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
     
     return messagesWithSenders.map(row => ({
-      ...row.direct_messages,
+      ...row.messages,
       sender: row.users ? {
         id: row.users.id,
         firstName: row.users.firstName,

@@ -53,7 +53,7 @@ export const users = pgTable("users", {
 });
 
 // Enhanced Caddies table with marketplace features
-export const caddies = pgTable("caddies", {
+export const caddies = pgTable("caddy_profiles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
   name: varchar("name").notNull(),
@@ -78,7 +78,7 @@ export const caddies = pgTable("caddies", {
 });
 
 // Golf courses table
-export const golfCourses = pgTable("golf_courses", {
+export const golfCourses = pgTable("courses", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
   location: varchar("location"),
@@ -112,9 +112,9 @@ export const posts = pgTable("posts", {
   courseId: varchar("course_id").references(() => golfCourses.id),
   golfScore: integer("golf_score"),
   achievements: text("achievements").array(),
-  likes: integer("likes").default(0),
-  comments: integer("comments").default(0),
-  shares: integer("shares").default(0),
+  likeCount: integer("likeCount").default(0),
+  commentCount: integer("commentCount").default(0),
+  shareCount: integer("shareCount").default(0),
   isPublic: boolean("is_public").default(true),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -160,7 +160,7 @@ export const likes = pgTable("likes", {
 });
 
 // Social Features - Comments System
-export const postComments = pgTable("post_comments", {
+export const postComments = pgTable("comments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   postId: varchar("post_id").notNull().references(() => posts.id),
   userId: varchar("user_id").notNull().references(() => users.id),
@@ -172,7 +172,7 @@ export const postComments = pgTable("post_comments", {
 });
 
 // Social Features - Following System
-export const userFollows = pgTable("user_follows", {
+export const userFollows = pgTable("follows", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   followerId: varchar("follower_id").notNull().references(() => users.id),
   followingId: varchar("following_id").notNull().references(() => users.id),
@@ -322,7 +322,7 @@ export const deliveryTracking = pgTable("delivery_tracking", {
 });
 
 // Direct Messages System
-export const conversations = pgTable("conversations", {
+export const conversations = pgTable("message_threads", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   participant1Id: varchar("participant1_id").notNull().references(() => users.id),
   participant2Id: varchar("participant2_id").notNull().references(() => users.id),
@@ -331,7 +331,7 @@ export const conversations = pgTable("conversations", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const directMessages = pgTable("direct_messages", {
+export const directMessages = pgTable("messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   conversationId: varchar("conversation_id").notNull().references(() => conversations.id),
   senderId: varchar("sender_id").notNull().references(() => users.id),
