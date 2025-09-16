@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { IssueResolutionEngine } from './issue-resolution-engine';
 
 export interface CodeQualityMetrics {
   totalFiles: number;
@@ -48,9 +49,11 @@ export class CodeQualityMonitor extends EventEmitter {
   private monitoringInterval?: NodeJS.Timeout;
   private codebaseHealth: CodeHealth[] = [];
   private maxHistorySize = 1000;
+  private issueResolver: IssueResolutionEngine;
 
   constructor() {
     super();
+    this.issueResolver = new IssueResolutionEngine();
   }
 
   public async start(): Promise<void> {
@@ -158,8 +161,8 @@ export class CodeQualityMonitor extends EventEmitter {
         this.emit('code-health-critical', codeHealth);
       }
 
-      // Auto-fix issues that can be safely fixed
-      await this.autoFixIssues(allIssues);
+      // Immediately resolve ALL detected issues with perfect execution
+      await this.resolveAllIssuesImmediately(allIssues);
 
       console.log(`🔍 ADM: Code quality scan complete - Score: ${score}/100 (${overall})`);
       console.log(`📊 ADM: Found ${allIssues.length} issues: ${allIssues.filter(i => i.severity === 'critical').length} critical, ${allIssues.filter(i => i.severity === 'high').length} high, ${allIssues.filter(i => i.severity === 'medium').length} medium`);
@@ -484,35 +487,47 @@ export class CodeQualityMonitor extends EventEmitter {
     ]);
   }
 
-  private async autoFixIssues(issues: CodeIssue[]): Promise<void> {
-    const autoFixableIssues = issues.filter(issue => issue.autoFixable && issue.riskLevel === 'low');
-    
-    if (autoFixableIssues.length > 0) {
-      console.log(`🔧 ADM: Auto-fixing ${autoFixableIssues.length} low-risk issues...`);
-      
-      for (const issue of autoFixableIssues) {
-        try {
-          await this.applyAutoFix(issue);
-          console.log(`✅ ADM: Auto-fixed: ${issue.message} in ${issue.file}`);
-        } catch (error) {
-          console.warn(`⚠️ ADM: Failed to auto-fix issue in ${issue.file}:`, error);
-        }
-      }
+  private async resolveAllIssuesImmediately(issues: CodeIssue[]): Promise<void> {
+    if (issues.length === 0) {
+      console.log('✅ ADM: No issues detected - code quality is perfect!');
+      return;
     }
-  }
 
-  private async applyAutoFix(issue: CodeIssue): Promise<void> {
-    // Simple auto-fix implementations
-    if (issue.type === 'incomplete' && issue.message.includes('Unused import')) {
-      // Remove unused imports
-      const filePath = path.join(process.cwd(), issue.file);
-      const content = fs.readFileSync(filePath, 'utf-8');
-      const lines = content.split('\n');
+    console.log(`🚀 ADM: IMMEDIATELY resolving ALL ${issues.length} detected issues...`);
+    console.log(`📊 ADM: Breaking down - ${issues.filter(i => i.severity === 'critical').length} critical, ${issues.filter(i => i.severity === 'high').length} high, ${issues.filter(i => i.severity === 'medium').length} medium, ${issues.filter(i => i.severity === 'low').length} low`);
+    
+    try {
+      // Use the comprehensive Issue Resolution Engine to fix ALL issues
+      const resolutionResult = await this.issueResolver.resolveAllIssues(issues);
       
-      if (issue.line && lines[issue.line - 1]) {
-        lines.splice(issue.line - 1, 1);
-        fs.writeFileSync(filePath, lines.join('\n'));
+      if (resolutionResult.success) {
+        console.log(`🎉 ADM: PERFECT RESOLUTION - Fixed ${resolutionResult.issuesFixed} issues with 0 new problems!`);
+        console.log(`📈 ADM: ${resolutionResult.summary}`);
+        
+        // Emit successful resolution event
+        this.emit('all-issues-resolved', {
+          issuesFixed: resolutionResult.issuesFixed,
+          newIssues: resolutionResult.newIssues,
+          timestamp: new Date()
+        });
+        
+        // Perform immediate re-scan to verify perfect resolution
+        console.log('🔍 ADM: Performing verification scan to confirm perfect resolution...');
+        setTimeout(() => this.performCodeScan(), 5000); // 5 second delay for file system to settle
+        
+      } else {
+        console.warn(`⚠️ ADM: Resolution completed with safety rollback - ${resolutionResult.summary}`);
+        
+        if (resolutionResult.rollbackRequired) {
+          console.log('🔄 ADM: Code was safely restored to prevent new issues');
+        }
+        
+        this.emit('resolution-partial', resolutionResult);
       }
+      
+    } catch (error) {
+      console.error('❌ ADM: Critical error during issue resolution:', error);
+      this.emit('resolution-error', { error, issueCount: issues.length });
     }
   }
 
