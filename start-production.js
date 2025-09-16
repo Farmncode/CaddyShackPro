@@ -113,14 +113,40 @@ async function startProductionServer() {
       }
     });
     
-    // Initial startup message
-    setTimeout(() => {
+    // Production mode verification
+    setTimeout(async () => {
       if (!hasExited) {
         console.log(`\n🎯 Production server should be running at: http://0.0.0.0:${CONFIG.port}`);
+        console.log('🔬 Verifying production mode...');
+        
+        try {
+          // Check if server is responding
+          const response = await fetch(`http://localhost:${CONFIG.port}/api/auth/user`);
+          if (response.status === 401 || response.status === 200) {
+            console.log('✅ Server is responding to API requests');
+          }
+          
+          // Check if static assets are being served
+          const assetFiles = require('fs').readdirSync(path.join(CONFIG.buildDir, 'assets'));
+          if (assetFiles.length > 0) {
+            const firstAsset = assetFiles[0];
+            const assetResponse = await fetch(`http://localhost:${CONFIG.port}/assets/${firstAsset}`);
+            if (assetResponse.ok) {
+              console.log('✅ Static assets are being served correctly');
+              console.log('🎉 Production mode verification successful!');
+            } else {
+              console.warn('⚠️  Static assets may not be serving correctly');
+            }
+          }
+        } catch (error) {
+          console.warn('⚠️  Production verification failed:', error.message);
+          console.warn('📋 Check if the server started correctly');
+        }
+        
         console.log('📊 Check logs above for any startup errors');
         console.log('🔄 Press Ctrl+C to stop the server');
       }
-    }, 3000);
+    }, 5000);
   });
 }
 

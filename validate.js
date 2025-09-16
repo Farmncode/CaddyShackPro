@@ -116,7 +116,7 @@ function validatePackageJson() {
   console.log('✅ package.json validation passed');
 }
 
-async function validateTypeScript() {
+async function validateTypeScript(strict = false) {
   console.log('🔍 Validating TypeScript compilation...');
   
   return new Promise((resolve, reject) => {
@@ -141,10 +141,23 @@ async function validateTypeScript() {
         console.log('✅ TypeScript validation passed');
         resolve();
       } else {
-        console.error('❌ TypeScript validation failed:');
-        if (errorOutput) console.error(errorOutput);
-        if (output) console.error(output);
-        reject(new Error('TypeScript compilation errors found'));
+        const fullOutput = errorOutput + output;
+        const errorCount = (fullOutput.match(/error TS\d+:/g) || []).length;
+        
+        if (strict) {
+          console.error('❌ TypeScript validation failed (strict mode):');
+          console.error(`Found ${errorCount} TypeScript errors`);
+          if (fullOutput.length > 1000) {
+            console.error(fullOutput.slice(0, 1000) + '...[truncated]');
+          } else {
+            console.error(fullOutput);
+          }
+          reject(new Error(`TypeScript compilation failed with ${errorCount} errors`));
+        } else {
+          console.warn(`⚠️  TypeScript validation found ${errorCount} errors (non-strict mode)`);
+          console.warn('💡 Use --strict flag for strict TypeScript validation');
+          resolve();
+        }
       }
     });
     
@@ -159,6 +172,11 @@ async function main() {
   console.log('🎯 CaddyShack Golf Platform - Comprehensive Validation');
   console.log('=====================================================');
   
+  const strictMode = process.argv.includes('--strict');
+  if (strictMode) {
+    console.log('⚡ Running in STRICT mode - TypeScript errors will fail validation');
+  }
+  
   try {
     // File system validations
     validateFiles();
@@ -168,11 +186,15 @@ async function main() {
     // Environment validation
     validateEnvironment();
     
-    // TypeScript validation (optional)
+    // TypeScript validation
     try {
-      await validateTypeScript();
+      await validateTypeScript(strictMode);
     } catch (error) {
-      console.warn('⚠️  TypeScript validation skipped:', error.message);
+      if (strictMode) {
+        throw error; // Fail validation in strict mode
+      } else {
+        console.warn('⚠️  TypeScript validation skipped:', error.message);
+      }
     }
     
     console.log('\n🎉 ALL VALIDATIONS PASSED!');

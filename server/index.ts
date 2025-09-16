@@ -110,7 +110,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     }
   } else {
     log("Using static file serving");
-    const distPath = path.resolve(process.cwd(), "server", "public");
+    const distPath = path.resolve(process.cwd(), "dist", "public");
     
     if (fs.existsSync(distPath)) {
       app.use(express.static(distPath));

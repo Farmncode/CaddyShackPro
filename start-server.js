@@ -2,8 +2,10 @@
 const { spawn } = require('child_process');
 const path = require('path');
 
-// Set NODE_ENV to development
-process.env.NODE_ENV = 'development';
+// Set NODE_ENV to development only if not already set
+if (!process.env.NODE_ENV) {
+  process.env.NODE_ENV = 'development';
+}
 
 // Use tsx to run only the server file with specific working directory
 const serverPath = path.resolve(__dirname, 'server', 'index.ts');
