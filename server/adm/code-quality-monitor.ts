@@ -50,10 +50,48 @@ export class CodeQualityMonitor extends EventEmitter {
   private codebaseHealth: CodeHealth[] = [];
   private maxHistorySize = 1000;
   private issueResolver: IssueResolutionEngine;
+  private resolutionAttempts: Array<{
+    timestamp: Date;
+    issueCount: number;
+    criticalCount: number;
+    score: number;
+  }> = [];
+  private loopPauseUntil?: Date;
 
   constructor() {
     super();
     this.issueResolver = new IssueResolutionEngine();
+  }
+
+  private detectInfiniteLoop(currentAttempt: { timestamp: Date; issueCount: number; criticalCount: number; score: number }): boolean {
+    if (this.resolutionAttempts.length < 2) {
+      return false;
+    }
+
+    // Check last 2 attempts - trigger only after MORE than twice (3rd occurrence)
+    const recentAttempts = this.resolutionAttempts.slice(-2);
+    
+    let consecutiveMatches = 0;
+    for (const attempt of recentAttempts) {
+      const isSimilar = (
+        Math.abs(attempt.issueCount - currentAttempt.issueCount) <= 10 &&
+        Math.abs(attempt.criticalCount - currentAttempt.criticalCount) <= 2
+        // Removed score comparison for consistency
+      );
+      if (isSimilar) {
+        consecutiveMatches++;
+      }
+    }
+
+    const isLoop = consecutiveMatches >= 2; // Requires 3 total identical cycles (2 previous + current)
+    
+    if (isLoop) {
+      console.log('🔄 ADM: INFINITE LOOP DETECTED in CodeQualityMonitor!');
+      console.log(`📊 ADM: Same pattern repeated ${consecutiveMatches + 1} times - ${currentAttempt.issueCount} issues, ${currentAttempt.criticalCount} critical`);
+      console.log('🛑 ADM: Breaking loop and pausing resolution');
+    }
+    
+    return isLoop;
   }
 
   public async start(): Promise<void> {
@@ -92,6 +130,12 @@ export class CodeQualityMonitor extends EventEmitter {
   }
 
   private async performCodeScan(): Promise<void> {
+    // Check if we're in a pause period due to infinite loop detection
+    if (this.loopPauseUntil && new Date() < this.loopPauseUntil) {
+      console.log('⏸️ ADM: Resolution paused due to infinite loop detection');
+      return;
+    }
+    
     console.log('🔍 ADM: Performing comprehensive code quality scan...');
 
     try {
@@ -491,6 +535,33 @@ export class CodeQualityMonitor extends EventEmitter {
     if (issues.length === 0) {
       console.log('✅ ADM: No issues detected - code quality is perfect!');
       return;
+    }
+
+    // Check for infinite loop before attempting resolution
+    const criticalCount = issues.filter(i => i.severity === 'critical').length;
+    const score = this.calculateQualityScore(
+      { typescriptErrors: 0, eslintErrors: 0, duplicatedCodeBlocks: 0, codeComplexity: 0, testCoverage: 0, unusedCode: 0, securityIssues: 0, performanceIssues: 0, totalFiles: 0, totalLines: 0, timestamp: new Date() },
+      issues
+    );
+    
+    const currentAttempt = {
+      timestamp: new Date(),
+      issueCount: issues.length,
+      criticalCount,
+      score
+    };
+    
+    // Detect infinite loop
+    if (this.detectInfiniteLoop(currentAttempt)) {
+      console.log('🔄 ADM: INFINITE LOOP DETECTED - Pausing resolution for 5 minutes');
+      this.loopPauseUntil = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+      return;
+    }
+    
+    // Record this attempt BEFORE detection for next cycle
+    this.resolutionAttempts.push(currentAttempt);
+    if (this.resolutionAttempts.length > 10) {
+      this.resolutionAttempts.shift(); // Keep only last 10 attempts
     }
 
     console.log(`🚀 ADM: IMMEDIATELY resolving ALL ${issues.length} detected issues...`);

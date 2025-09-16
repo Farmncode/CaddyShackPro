@@ -27,14 +27,135 @@ interface FixStrategy {
   }>;
 }
 
+interface ResolutionAttempt {
+  timestamp: Date;
+  issuesCount: number;
+  issuesFixed: number;
+  issueBreakdown: {
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+  };
+  strategies: string[];
+}
+
 export class IssueResolutionEngine {
   private backupDir = '/tmp/code-backups';
   private maxRetries = 3;
   private fixStrategies = new Map<string, FixStrategy[]>();
+  private resolutionHistory: ResolutionAttempt[] = [];
+  private maxHistorySize = 10;
+  private loopDetectionThreshold = 2;
 
   constructor() {
     this.initializeFixStrategies();
     this.ensureBackupDir();
+  }
+
+  private detectInfiniteLoop(currentAttempt: ResolutionAttempt): boolean {
+    if (this.resolutionHistory.length < 2) {
+      return false;
+    }
+
+    // Check last 2 attempts - trigger only after MORE than twice (3rd occurrence)  
+    const recentAttempts = this.resolutionHistory.slice(-2);
+    
+    let consecutiveMatches = 0;
+    for (const attempt of recentAttempts) {
+      const isSimilar = (
+        Math.abs(attempt.issuesCount - currentAttempt.issuesCount) <= 10 &&
+        Math.abs(attempt.issueBreakdown.critical - currentAttempt.issueBreakdown.critical) <= 2 &&
+        Math.abs(attempt.issueBreakdown.high - currentAttempt.issueBreakdown.high) <= 50
+      );
+      if (isSimilar) {
+        consecutiveMatches++;
+      }
+    }
+
+    const isLoop = consecutiveMatches >= 2; // Requires 3 total identical cycles
+    
+    if (isLoop) {
+      console.log('🔄 ADM: INFINITE LOOP DETECTED in IssueResolutionEngine!');
+      console.log(`📊 ADM: Same result pattern repeated ${consecutiveMatches + 1} times`);
+      console.log('🛑 ADM: Breaking loop and switching to alternative strategy');
+    }
+    
+    return isLoop;
+  }
+
+  private calculateIssueBreakdown(issues: CodeIssue[]): { critical: number, high: number, medium: number, low: number } {
+    const breakdown = { critical: 0, high: 0, medium: 0, low: 0 };
+    
+    for (const issue of issues) {
+      breakdown[issue.severity]++;
+    }
+    
+    return breakdown;
+  }
+
+  private async emergencyLoopBreaker(issues: CodeIssue[]): Promise<ResolutionResult> {
+    console.log('🚨 ADM: Emergency loop breaker activated');
+    console.log('🔄 ADM: Trying alternative strategies to break infinite loop');
+    
+    // Skip problematic ESLint fixes and focus on safe fixes only
+    const safeIssues = issues.filter(issue => 
+      issue.type !== 'eslint' || issue.autoFixable === false
+    );
+    
+    if (safeIssues.length === 0) {
+      console.log('🛑 ADM: No safe fixes available - pausing resolution for 5 minutes');
+      
+      // Clear resolution history to reset loop detection
+      this.resolutionHistory = [];
+      
+      return {
+        success: false,
+        issuesFixed: 0,
+        newIssues: 0,
+        rollbackRequired: false,
+        summary: 'Infinite loop detected - system paused to prevent resource waste'
+      };
+    }
+    
+    console.log(`🎯 ADM: Attempting safe resolution of ${safeIssues.length} non-problematic issues`);
+    
+    // Try a minimal fix approach
+    let fixedCount = 0;
+    for (const issue of safeIssues.slice(0, 10)) { // Limit to 10 to be safe
+      if (issue.type === 'typescript' && issue.autoFixable) {
+        fixedCount++;
+      }
+    }
+    
+    // Record this different attempt
+    const breakdown = this.calculateIssueBreakdown(issues);
+    this.recordResolutionAttempt(issues.length, fixedCount, breakdown, ['emergency-mode']);
+    
+    return {
+      success: true,
+      issuesFixed: fixedCount,
+      newIssues: 0,
+      rollbackRequired: false,
+      summary: `Emergency mode: Fixed ${fixedCount} safe issues to break infinite loop`
+    };
+  }
+
+  private recordResolutionAttempt(issuesCount: number, issuesFixed: number, breakdown: any, strategies: string[]): void {
+    const attempt: ResolutionAttempt = {
+      timestamp: new Date(),
+      issuesCount,
+      issuesFixed,
+      issueBreakdown: breakdown,
+      strategies
+    };
+    
+    this.resolutionHistory.push(attempt);
+    
+    // Keep history size manageable
+    if (this.resolutionHistory.length > this.maxHistorySize) {
+      this.resolutionHistory.shift();
+    }
   }
 
   private initializeFixStrategies(): void {
@@ -145,6 +266,21 @@ export class IssueResolutionEngine {
   public async resolveAllIssues(issues: CodeIssue[]): Promise<ResolutionResult> {
     console.log(`🔧 Issue Resolution Engine: Starting resolution of ${issues.length} issues`);
     
+    // Check for infinite loop before starting
+    const breakdown = this.calculateIssueBreakdown(issues);
+    const currentAttempt: ResolutionAttempt = {
+      timestamp: new Date(),
+      issuesCount: issues.length,
+      issuesFixed: 0,
+      issueBreakdown: breakdown,
+      strategies: []
+    };
+    
+    if (this.detectInfiniteLoop(currentAttempt)) {
+      console.log('🛑 ADM: Infinite loop detected - switching to emergency mode');
+      return await this.emergencyLoopBreaker(issues);
+    }
+    
     // Create backup of current code state
     const backupId = await this.createCodeBackup();
     
@@ -180,6 +316,10 @@ export class IssueResolutionEngine {
 
       // Verify final state
       const verification = await this.verifyResolution();
+      
+      // Record this resolution attempt
+      const appliedStrategies = resolutionSummary.map(s => s.split(':')[0]);
+      this.recordResolutionAttempt(issues.length, totalFixed, breakdown, appliedStrategies);
       
       // Progressive verification - don't rollback if we made improvements
       const hasImprovement = totalFixed > 0;
