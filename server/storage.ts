@@ -8,7 +8,7 @@ import {
   teeTimeBookings,
   caddyBookings,
   caddyReviews,
-  postLikes,
+  likes,
   postComments,
   userFollows,
   enterpriseStaff,
@@ -322,12 +322,12 @@ export class DatabaseStorage implements IStorage {
     // Check if like exists
     const [existingLike] = await db
       .select()
-      .from(postLikes)
-      .where(and(eq(postLikes.postId, postId), eq(postLikes.userId, userId)));
+      .from(likes)
+      .where(and(eq(likes.postId, postId), eq(likes.userId, userId)));
 
     if (existingLike) {
       // Remove like
-      await db.delete(postLikes).where(eq(postLikes.id, existingLike.id));
+      await db.delete(likes).where(eq(likes.id, existingLike.id));
       
       // Update post like count
       await db.update(posts)
@@ -337,7 +337,7 @@ export class DatabaseStorage implements IStorage {
       return null;
     } else {
       // Add like
-      const [newLike] = await db.insert(postLikes).values({ postId, userId }).returning();
+      const [newLike] = await db.insert(likes).values({ postId, userId }).returning();
       
       // Update post like count
       await db.update(posts)
@@ -349,7 +349,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPostLikes(postId: string): Promise<PostLike[]> {
-    return await db.select().from(postLikes).where(eq(postLikes.postId, postId));
+    return await db.select().from(likes).where(eq(likes.postId, postId));
   }
 
   async createPostComment(commentData: InsertPostComment): Promise<PostComment> {

@@ -152,11 +152,11 @@ export const caddyBookings = pgTable("caddy_bookings", {
 });
 
 // Social Features - Likes System
-export const postLikes = pgTable("post_likes", {
+export const likes = pgTable("likes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  postId: varchar("post_id").notNull().references(() => posts.id),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  createdAt: timestamp("created_at").defaultNow(),
+  postId: varchar("postId").notNull().references(() => posts.id),
+  userId: varchar("userId").notNull().references(() => users.id),
+  createdAt: timestamp("createdAt").defaultNow(),
 });
 
 // Social Features - Comments System
@@ -418,7 +418,7 @@ export const insertCaddyReviewSchema = createInsertSchema(caddyReviews).omit({
   createdAt: true,
 });
 
-export const insertPostLikeSchema = createInsertSchema(postLikes).omit({
+export const insertPostLikeSchema = createInsertSchema(likes).omit({
   id: true,
   createdAt: true,
 });
@@ -507,7 +507,7 @@ export type CaddyBooking = typeof caddyBookings.$inferSelect;
 export type InsertCaddyBooking = z.infer<typeof insertCaddyBookingSchema>;
 export type CaddyReview = typeof caddyReviews.$inferSelect;
 export type InsertCaddyReview = z.infer<typeof insertCaddyReviewSchema>;
-export type PostLike = typeof postLikes.$inferSelect;
+export type PostLike = typeof likes.$inferSelect;
 export type PostComment = typeof postComments.$inferSelect;
 export type UserFollow = typeof userFollows.$inferSelect;
 export type GolfCourse = typeof golfCourses.$inferSelect;
