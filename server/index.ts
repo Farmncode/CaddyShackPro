@@ -1,6 +1,18 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
-import { setupVite, serveStatic, log } from "./vite";
+import path from "path";
+import fs from "fs";
+
+// Simple logging function
+function log(message: string, source = "express") {
+  const formattedTime = new Date().toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  console.log(`${formattedTime} [${source}] ${message}`);
+}
 
 const app = express();
 app.use(express.json());
@@ -50,15 +62,65 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   // Setup startup logging
   log(`NODE_ENV: ${process.env.NODE_ENV || 'undefined'}`);
   
-  // importantly only setup vite in development and after
-  // setting up all the other routes so the catch-all route
-  // doesn't interfere with the other routes
+  // Setup Vite dev middleware or static serving
   if (process.env.NODE_ENV !== 'production') {
     log("Using Vite dev middleware");
-    await setupVite(app, server);
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const { nanoid } = await import('nanoid');
+      
+      const vite = await createViteServer({
+        configFile: false,
+        root: path.resolve(process.cwd(), "client"),
+        resolve: {
+          alias: {
+            "@": path.resolve(process.cwd(), "client", "src"),
+            "@shared": path.resolve(process.cwd(), "shared"),
+            "@assets": path.resolve(process.cwd(), "attached_assets"),
+          },
+        },
+        server: {
+          middlewareMode: true,
+          hmr: { server },
+          allowedHosts: true as const,
+        },
+        appType: "custom",
+      });
+
+      app.use(vite.middlewares);
+      app.use("*", async (req, res, next) => {
+        const url = req.originalUrl;
+        try {
+          const clientTemplate = path.resolve(process.cwd(), "client", "index.html");
+          let template = await fs.promises.readFile(clientTemplate, "utf-8");
+          template = template.replace(
+            `src="/src/main.tsx"`,
+            `src="/src/main.tsx?v=${nanoid()}"`
+          );
+          const page = await vite.transformIndexHtml(url, template);
+          res.status(200).set({ "Content-Type": "text/html" }).end(page);
+        } catch (e) {
+          vite.ssrFixStacktrace(e as Error);
+          next(e);
+        }
+      });
+      log("Vite dev middleware setup complete");
+    } catch (error) {
+      log(`Failed to setup Vite middleware: ${error}`, 'error');
+    }
   } else {
     log("Using static file serving");
-    serveStatic(app);
+    const distPath = path.resolve(process.cwd(), "server", "public");
+    
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.use("*", (_req, res) => {
+        res.sendFile(path.resolve(distPath, "index.html"));
+      });
+      log("Static file serving setup complete");
+    } else {
+      log(`Build directory not found: ${distPath}. Run 'vite build' first.`, 'warning');
+    }
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT

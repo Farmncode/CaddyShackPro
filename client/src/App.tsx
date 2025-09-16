@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
+import { Suspense, lazy } from "react";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
@@ -32,13 +33,15 @@ import LiveGPSCaddy from "@/pages/live-gps-caddy";
 import ADMDashboard from "@/pages/ADMDashboard";
 import SystemDashboard from "@/pages/SystemDashboard";
 import OnCourseOrdering from "@/pages/on-course-ordering";
-import VirtualGolf from "@/pages/virtual-golf";
-import ARGolf from "@/pages/ar-golf";
 import AICoach from "@/pages/ai-coach";
-import WeatherSimulation from "@/pages/weather-sim";
-import MultiplayerGolf from "@/pages/multiplayer-golf";
-import BiomechanicsAnalysis from "@/pages/biomechanics";
 import Messages from "@/pages/messages";
+
+// Lazy load 3D/AR/WebGL components to prevent startup crashes
+const VirtualGolf = lazy(() => import("@/pages/virtual-golf"));
+const ARGolf = lazy(() => import("@/pages/ar-golf"));
+const WeatherSimulation = lazy(() => import("@/pages/weather-sim"));
+const MultiplayerGolf = lazy(() => import("@/pages/multiplayer-golf"));
+const BiomechanicsAnalysis = lazy(() => import("@/pages/biomechanics"));
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -98,7 +101,9 @@ function App() {
       <ThemeProvider>
         <TooltipProvider>
           <Toaster />
-          <Router />
+          <Suspense fallback={<div data-testid="status-loading-app">Loading...</div>}>
+            <Router />
+          </Suspense>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
