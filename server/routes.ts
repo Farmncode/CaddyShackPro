@@ -49,6 +49,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
 
+  // File download route for iPad/mobile
+  app.get('/download/source-code', async (req, res) => {
+    try {
+      const path = require('path');
+      const fs = require('fs');
+      const filePath = path.join(process.cwd(), 'caddyshack-complete-source.tar.gz');
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Source code archive not found" });
+      }
+      
+      res.setHeader('Content-Type', 'application/gzip');
+      res.setHeader('Content-Disposition', 'attachment; filename="caddyshack-complete-source.tar.gz"');
+      res.setHeader('Content-Length', fs.statSync(filePath).size);
+      
+      const fileStream = fs.createReadStream(filePath);
+      fileStream.pipe(res);
+    } catch (error) {
+      console.error("Error downloading source code:", error);
+      res.status(500).json({ message: "Failed to download source code" });
+    }
+  });
+
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
