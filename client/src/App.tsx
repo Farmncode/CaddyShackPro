@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { ThemeProvider } from "@/hooks/useTheme";
-import { Suspense, lazy } from "react";
+import React, { Suspense, lazy } from "react";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
@@ -96,16 +96,6 @@ function Router() {
 }
 
 function App() {
-  console.log("App component rendering");
-  return (
-    <div style={{ padding: "20px", background: "white", color: "black" }}>
-      <h1>Hello - React is mounting!</h1>
-      <p>This confirms React is working</p>
-    </div>
-  );
-  
-  // Temporarily commented out to test mounting
-  /*
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -118,7 +108,6 @@ function App() {
       </ThemeProvider>
     </QueryClientProvider>
   );
-  */
 }
 
 export default App;
