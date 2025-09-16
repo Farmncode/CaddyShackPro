@@ -35,7 +35,7 @@ export default function GolfFeed() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/api/login";
+          window.location.href = "/auth/signin";
         }, 1000);
         return;
       }
@@ -178,27 +178,24 @@ Failed to load posts. Please check your connection.
               <div className="flex items-center space-x-3">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-yellow-400 to-pink-500 p-0.5">
                   <div className="w-full h-full bg-white rounded-full flex items-center justify-center text-lg">
-                    {post.user?.profileImageUrl ? (
-                      <img src={post.user.profileImageUrl} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                    {post.author?.avatarUrl ? (
+                      <img src={post.author.avatarUrl} alt="Profile" className="w-full h-full rounded-full object-cover" />
                     ) : (
-                      post.user?.avatar || "🏌️‍♀️"
+                      "🏌️‍♀️"
                     )}
                   </div>
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="font-semibold text-sm">
-                      {post.user?.firstName && post.user?.lastName 
-                        ? `${post.user.firstName} ${post.user.lastName}` 
-                        : post.user?.name || 'Golf Player'
-                      }
+                      {post.author?.name || 'Golf Player'}
                     </span>
                     <span className="text-xs text-gray-500">
-                      HCP {post.user?.handicap || post.user?.handicap || 'N/A'}
+                      HCP N/A
                     </span>
                   </div>
                   <div className="text-xs text-gray-500">
-                    {post.location || post.course || 'Golf Course'} • {post.timestamp || 'Recently'}
+                    {post.location || 'Golf Course'} • {new Date(post.createdAt).toLocaleDateString()}
                   </div>
                 </div>
               </div>
@@ -208,10 +205,10 @@ Failed to load posts. Please check your connection.
             {/* Post Image/Content Area */}
             <div className="relative">
               <div className="aspect-square bg-gradient-to-br from-green-100 to-blue-100 flex items-center justify-center text-6xl">
-                {post.mediaUrls && post.mediaUrls.length > 0 ? (
-                  <img src={post.mediaUrls[0]} alt="Post" className="w-full h-full object-cover" />
+                {post.mediaUrl && post.mediaUrl.length > 0 ? (
+                  <img src={post.mediaUrl[0]} alt="Post" className="w-full h-full object-cover" />
                 ) : (
-                  post.image || "🏌️‍♀️📸"
+                  "🏌️‍♀️📸"
                 )}
               </div>
               
@@ -221,7 +218,7 @@ Failed to load posts. Please check your connection.
                   <div className="bg-black bg-opacity-60 rounded-lg p-3 text-white">
                     <div className="flex justify-between items-center mb-2">
                       <span className="text-lg font-bold">
-                        {post.hole ? `Hole ${post.hole}` : (post.golfScore ? `Score: ${post.golfScore}` : 'Golf Shot')}
+                        {post.golfScore ? `Score: ${post.golfScore}` : 'Golf Shot'}
                       </span>
                       {post.score && (
                         <span className={`px-3 py-1 rounded-full text-sm font-bold ${
@@ -276,13 +273,13 @@ Failed to load posts. Please check your connection.
 
             {/* Like Count */}
             <div className="px-4 pb-2">
-              <span className="font-semibold text-sm">{post.likes} likes</span>
+              <span className="font-semibold text-sm">{post.likeCount} likes</span>
             </div>
 
             {/* Caption */}
             <div className="px-4 pb-2">
               <span className="font-semibold text-sm mr-2">
-                @{post.user?.username || post.user?.firstName?.toLowerCase() || 'golfer'}
+                @{post.author?.name?.toLowerCase() || 'golfer'}
               </span>
               <span className="text-sm">{post.content || 'Great round today!'}</span>
             </div>
@@ -314,7 +311,7 @@ Failed to load posts. Please check your connection.
                 className="text-sm text-gray-500"
                 data-testid={`button-view-comments-${post.id}`}
               >
-                {expandedComments.has(post.id) ? 'Hide' : 'View all'} {post.comments} comments
+                {expandedComments.has(post.id) ? 'Hide' : 'View all'} {post.commentCount} comments
               </button>
             </div>
 

@@ -47,12 +47,17 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     throw err;
   });
 
+  // Setup startup logging
+  log(`NODE_ENV: ${process.env.NODE_ENV || 'undefined'}`);
+  
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
-  if (app.get("env") === "development") {
+  if (process.env.NODE_ENV !== 'production') {
+    log("Using Vite dev middleware");
     await setupVite(app, server);
   } else {
+    log("Using static file serving");
     serveStatic(app);
   }
 

@@ -13,27 +13,27 @@ import { Card, CardContent } from "@/components/ui/card";
 interface Post {
   id: string;
   content: string;
-  imageUrl?: string;
+  mediaUrl?: string[];
   location?: string;
-  likes: number;
+  likeCount: number;
+  commentCount: number;
+  isLiked?: boolean;
   createdAt: string;
-  user: {
+  author: {
     id: string;
-    firstName?: string;
-    lastName?: string;
-    profileImageUrl?: string;
+    name?: string;
+    avatarUrl?: string;
   };
 }
 
 interface Comment {
   id: string;
-  content: string;
+  body: string;
   createdAt: string;
-  user: {
+  author: {
     id: string;
-    firstName?: string;
-    lastName?: string;
-    profileImageUrl?: string;
+    name?: string;
+    avatarUrl?: string;
   };
 }
 
@@ -49,7 +49,7 @@ export function CommentsSection({ postId }: { postId: string }) {
 
   const createCommentMutation = useMutation({
     mutationFn: async (content: string) => {
-      await apiRequest("POST", `/api/posts/${postId}/comments`, { content });
+      await apiRequest("POST", `/api/posts/${postId}/comments`, { body: content });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/posts", postId, "comments"] });
@@ -67,7 +67,7 @@ export function CommentsSection({ postId }: { postId: string }) {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/api/login";
+          window.location.href = "/auth/signin";
         }, 500);
         return;
       }
@@ -123,19 +123,16 @@ export function CommentsSection({ postId }: { postId: string }) {
           {comments.map((comment) => (
             <div key={comment.id} className="flex space-x-2" data-testid={`comment-${comment.id}`}>
               <img
-                src={comment.user.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=32&h=32"}
+                src={comment.author.avatarUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=32&h=32"}
                 alt="Commenter avatar"
                 className="w-8 h-8 rounded-full object-cover"
               />
               <div className="flex-1">
                 <div className="bg-muted rounded-lg p-2">
                   <span className="font-semibold text-sm">
-                    {comment.user.firstName && comment.user.lastName 
-                      ? `${comment.user.firstName} ${comment.user.lastName}`
-                      : `User ${comment.user.id.slice(-4)}`
-                    }
+                    {comment.author.name || `User ${comment.author.id.slice(-4)}`}
                   </span>
-                  <p className="text-sm text-foreground">{comment.content}</p>
+                  <p className="text-sm text-foreground">{comment.body}</p>
                 </div>
                 <span className="text-xs text-muted-foreground ml-2">
                   {new Date(comment.createdAt).toLocaleDateString()}
@@ -182,7 +179,7 @@ export default function SocialFeed() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/api/login";
+          window.location.href = "/auth/signin";
         }, 500);
         return;
       }
@@ -195,7 +192,7 @@ export default function SocialFeed() {
   });
 
   const createPostMutation = useMutation({
-    mutationFn: async (postData: { content: string; imageUrl?: string; location?: string }) => {
+    mutationFn: async (postData: { content: string; mediaUrl?: string[]; location?: string }) => {
       await apiRequest("POST", "/api/posts", postData);
     },
     onSuccess: () => {
@@ -217,7 +214,7 @@ export default function SocialFeed() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/api/login";
+          window.location.href = "/auth/signin";
         }, 500);
         return;
       }
@@ -235,37 +232,6 @@ export default function SocialFeed() {
     retry: false,
   });
 
-  const createCommentMutation = useMutation({
-    mutationFn: async ({ postId, content }: { postId: string; content: string }) => {
-      await apiRequest("POST", `/api/posts/${postId}/comments`, { content });
-    },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/posts", variables.postId, "comments"] });
-      toast({
-        title: "Success",
-        description: "Comment added!",
-      });
-    },
-    onError: (error) => {
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
-      toast({
-        title: "Error",
-        description: "Failed to add comment",
-        variant: "destructive",
-      });
-    },
-  });
-
   const handleCreatePost = () => {
     if (!newPostContent.trim()) {
       toast({
@@ -278,7 +244,7 @@ export default function SocialFeed() {
     
     createPostMutation.mutate({
       content: newPostContent,
-      imageUrl: newPostImageUrl || undefined,
+      mediaUrl: newPostImageUrl ? [newPostImageUrl] : undefined,
       location: newPostLocation || undefined,
     });
   };
@@ -405,17 +371,14 @@ export default function SocialFeed() {
               <div className="p-4 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
                   <img
-                    src={post.user.profileImageUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=40&h=40"}
+                    src={post.author.avatarUrl || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&auto=format&fit=crop&w=40&h=40"}
                     alt="User avatar"
                     className="w-10 h-10 rounded-full object-cover"
-                    data-testid={`avatar-${post.user.id}`}
+                    data-testid={`avatar-${post.author.id}`}
                   />
                   <div>
-                    <span className="font-semibold text-foreground" data-testid={`username-${post.user.id}`}>
-                      {post.user.firstName && post.user.lastName 
-                        ? `${post.user.firstName} ${post.user.lastName}`
-                        : `User ${post.user.id.slice(-4)}`
-                      }
+                    <span className="font-semibold text-foreground" data-testid={`username-${post.author.id}`}>
+                      {post.author.name || `User ${post.author.id.slice(-4)}`}
                     </span>
                     {post.location && (
                       <div className="text-xs text-muted-foreground" data-testid={`location-${post.id}`}>
@@ -428,9 +391,9 @@ export default function SocialFeed() {
               </div>
 
               {/* Post Image */}
-              {post.imageUrl && (
+              {post.mediaUrl && post.mediaUrl.length > 0 && (
                 <img
-                  src={post.imageUrl}
+                  src={post.mediaUrl[0]}
                   alt="Golf post"
                   className="w-full h-80 object-cover"
                   data-testid={`image-${post.id}`}
@@ -460,16 +423,13 @@ export default function SocialFeed() {
                 </div>
 
                 <div className="text-sm text-foreground mb-2" data-testid={`likes-${post.id}`}>
-                  {post.likes} likes
+                  {post.likeCount} likes
                 </div>
 
                 {post.content && (
                   <div className="text-sm text-foreground" data-testid={`content-${post.id}`}>
                     <span className="font-semibold">
-                      {post.user.firstName && post.user.lastName 
-                        ? `${post.user.firstName} ${post.user.lastName}`
-                        : `User ${post.user.id.slice(-4)}`
-                      }
+                      {post.author.name || `User ${post.author.id.slice(-4)}`}
                     </span>
                     <span> {post.content}</span>
                   </div>

@@ -134,7 +134,7 @@ model Post {
   body         String?
   content      String?
   mediaUrl     String[]
-  mediaTypes   String[]
+  mediaTypes   String[]  @default([])
   type         PostType  @default(TEXT)
   courseTagId  String?
   courseTag    Course?   @relation(fields: [courseTagId], references: [id])
