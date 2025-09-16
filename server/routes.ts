@@ -1090,6 +1090,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Update user with Stripe customer ID
         await storage.upsertUser({
           id: userId,
+          email: userEmail,
           stripeCustomerId: stripeCustomerId,
         });
       }

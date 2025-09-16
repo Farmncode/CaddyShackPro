@@ -192,7 +192,7 @@ export class DatabaseStorage implements IStorage {
   async upsertUser(userData: UpsertUser & { id?: string }): Promise<User> {
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values(userData as any)
       .onConflictDoUpdate({
         target: users.id,
         set: {
