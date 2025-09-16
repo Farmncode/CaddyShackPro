@@ -1,4 +1,4 @@
-export default [
+module.exports = [
   {
     files: ['**/*.{js,mjs,cjs,ts,tsx}'],
     ignores: ['node_modules/**', 'dist/**', 'build/**'],

@@ -341,22 +341,43 @@ export class IssueResolutionEngine {
       try {
         // Get unique files from issues
         const fileSet = new Set(issues.map(i => i.file).filter(Boolean));
-        const affectedFiles = Array.from(fileSet);
+        const allFiles = Array.from(fileSet);
         
-        if (affectedFiles.length === 0) {
-          resolve();
-          return;
-        }
+        // Filter to existing files and normalize paths
+        const validFiles = allFiles
+          .map(file => {
+            // Convert absolute paths to relative paths
+            if (path.isAbsolute(file)) {
+              return path.relative(process.cwd(), file);
+            }
+            return file;
+          })
+          .filter(file => {
+            // Filter out non-existent files and invalid paths
+            try {
+              const fullPath = path.resolve(process.cwd(), file);
+              return fs.existsSync(fullPath) && !file.startsWith('/') && !file.includes('node_modules');
+            } catch {
+              return false;
+            }
+          });
 
         // Handle different command types safely
         let actualCommand: string;
         
         if (command.includes('eslint --fix')) {
-          // ESLint can handle file lists
-          actualCommand = `${command} ${affectedFiles.join(' ')}`;
+          if (validFiles.length === 0) {
+            // Fallback to scanning all project files when no valid files
+            actualCommand = `npx eslint . --ext .js,.ts,.tsx --fix --quiet`;
+          } else {
+            actualCommand = `${command} ${validFiles.join(' ')}`;
+          }
         } else if (command.includes('prettier --write')) {
-          // Prettier can handle file lists
-          actualCommand = `${command} ${affectedFiles.join(' ')}`;
+          if (validFiles.length === 0) {
+            resolve();
+            return;
+          }
+          actualCommand = `${command} ${validFiles.join(' ')}`;
         } else if (command.includes('tsc --noEmit')) {
           // TypeScript check doesn't need file lists
           actualCommand = command;
