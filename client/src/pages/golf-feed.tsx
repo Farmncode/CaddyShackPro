@@ -130,7 +130,7 @@ export default function GolfFeed() {
       <div className="px-4 py-3 border-b border-gray-100">
         <div className="flex space-x-4 overflow-x-auto hide-scrollbar">
           {/* Stories will be loaded from real API - showing placeholder */}
-          {[{ id: 'own', user: 'Your Story', avatar: '+', isOwn: true }].map((story) => (
+          {[{ id: 'own', user: 'Your Story', avatar: '+', isOwn: true, isLive: false, hasNew: false }].map((story) => (
             <div key={story.id} className="flex flex-col items-center space-y-2 min-w-0">
               <button 
                 onClick={() => handleStoryClick(story)}
