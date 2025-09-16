@@ -1,11 +1,11 @@
-import type { CapacitorConfig } from '@capacitor/cli';
+import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
-  appId: 'com.caddyshack.app',
-  appName: 'CaddyShack',
-  webDir: 'dist/public',
+  appId: "com.caddyshack.app",
+  appName: "CaddyShack",
+  webDir: "dist/public",
   server: {
-    androidScheme: 'https'
+    androidScheme: "https",
   },
   plugins: {
     SplashScreen: {
@@ -14,9 +14,9 @@ const config: CapacitorConfig = {
       showSpinner: false,
     },
     StatusBar: {
-      style: 'dark'
-    }
-  }
+      style: "dark",
+    },
+  },
 };
 
 export default config;
